@@ -1649,7 +1649,7 @@ GEO.ucs.forEach(g=>{if(FL.d==="ALL"&&!inSel(g))return;const r=by[g.k],f=flag(kin
 s+=`<path d="${g.p}" fill="${f?fill:"var(--surface)"}" fill-opacity="${f?fo:(r?1:.55)}" stroke="var(--ucline)" stroke-width=".6" vector-effect="non-scaling-stroke" opacity="${op}" data-tip="${esc(tip(g,r))}"/>`});
 s+=mapTeh();DISTS.forEach(d=>{if(FL.d==="ALL"||FL.d===d)s+=`<path d="${GEO.dist[d]}" fill="none" stroke="var(--edge)" stroke-width="2.6" stroke-linejoin="round" vector-effect="non-scaling-stroke" pointer-events="none"/>`});
 const fs=Math.max(2.4,sc*10.5),rr=fs*.55,placed=[];let cnt=0;const pts=[];GEO.ucs.forEach(g=>{if(!inSel(g))return;const r=by[g.k],f=flag(kind,r);if(f&&(FL.t==="ALL"||r.t===FL.t))pts.push({g,r,f})});pts.sort((a,b)=>b.f.v-a.f.v);
-const showName=MAPL||FL.d!=="ALL";let dots="",labs="";
+const showName=MAPL||FL.d!=="ALL"||DISTS.length===1;let dots="",labs="";
 pts.forEach(p=>{const[cx,cy]=p.g.c;let rad=rr*((kind==="nt"||kind==="sr")?(.8+Math.min(1.4,p.f.v/8)):1);dots+=`<circle cx="${cx}" cy="${cy}" r="${rad.toFixed(1)}" fill="${p.f.c}" stroke="var(--surface)" stroke-width="${(fs*.12).toFixed(2)}" data-tip="${esc(tip(p.g,p.r))}"/>`;cnt++;
 const txt=(showName?title2(p.g.u)+" ":"")+p.f.t;const w=txt.length*fs*.56,h=fs*1.05;const cands=[[cx+rad+fs*.25,cy+fs*.35,"start"],[cx-rad-fs*.25,cy+fs*.35,"end"],[cx-w/2,cy-rad-fs*.3,"start"],[cx-w/2,cy+rad+fs*1.0,"start"]];
 for(const c of cands){const bx=c[2]==="end"?c[0]-w:c[0],by2=c[1]-h*.85;if(!placed.some(q=>bx<q[0]+q[2]&&bx+w>q[0]&&by2<q[1]+q[3]&&by2+h>q[1])&&bx>x0&&bx+w<x1){placed.push([bx,by2,w,h]);labs+=`<text x="${c[0].toFixed(1)}" y="${c[1].toFixed(1)}" text-anchor="${c[2]}" font-size="${fs.toFixed(1)}" font-weight="600" fill="var(--ink)">${esc(txt)}</text>`;break}}});
