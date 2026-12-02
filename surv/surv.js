@@ -262,7 +262,7 @@ function pZrc(){const R=DATA.ZR,ix=zIdx(),nm=S.d<0?"Kohat Division":DATA.D[S.d],
  let h=`<div class="svkg">${["a","m","t"].map(t=>kpi(ZCN[t]+", Wk 1 to "+(lw+1),zcSum(ix,t,0,ZW-1),"n",null,null,"Last week (Wk "+(lw+1)+"): "+(zcSum(ix,t,lw,lw)==null?"–":zcSum(ix,t,lw,lw)))).join("")}</div>`;
  const rowOf=(label,ix2,tot)=>{const l=lastW(ix2),n=(ix2.filter(i=>DATA.ZC.a[i].some(v=>v!=null)).length);return[{v:label,c:tot?"pxt":""},...["a","m","t"].flatMap(t=>[{v:(zcSum(ix2,t,0,ZW-1)||0).toLocaleString(),c:"num"},{v:zcSum(ix2,t,l,l)==null?"–":zcSum(ix2,t,l,l),c:"num"}])]};
  const dr=DATA.D.map(n=>rowOf(n,[R.n.indexOf(n.toUpperCase())])),dv=rowOf("Kohat Division",DATA.D.map(n=>R.n.indexOf(n.toUpperCase())),1),kp=rowOf("Khyber Pakhtunkhwa",zAll(),1);
- h+=card("Zero reporting cases by district, 2026","Cases reported through the weekly zero reporting, Week 1 to Week "+ZW+" and in the latest reported week.",tbl(["District","AFP cases","AFP, last week","Measles cases","Measles, last week","NNT cases","NNT, last week"],[...dr,dv,kp],"sc"));
+ h+=card("Zero reporting cases by district, 2026","Cases reported through the weekly zero reporting, Week 1 to Week "+ZW+" and in the latest reported week.",tbl(["District","AFP cases","AFP, last week","Measles cases","Measles, last week","NNT cases","NNT, last week"],[...dr,dv],"sc"));
  const seg=`<div class="svsrc"><b>Cases</b><div class="svseg">${["a","m","t"].map(t=>`<button type="button" class="svzc ${S.zc===t?"on":""}" data-c="${t}">${ZCN[t]}</button>`).join("")}</div></div>`;
  const vals=[];for(let w=0;w<ZW;w++)vals.push(zcSum(ix,k,w,w));const mx=Math.max(1,...vals.filter(v=>v!=null)),W=Math.max(680,ZW*17+60),H=220,Lp=34,T=14,B=28,pw=W-Lp-8,ph=H-B-T,bw=pw/ZW;
  let svg=`<svg viewBox="0 0 ${W} ${H}" class="svc" role="img" aria-label="${ZCN[k]} by week">`;[0,.5,1].forEach(f=>{const y=T+ph-ph*f;svg+=`<line x1="${Lp}" x2="${W-8}" y1="${y}" y2="${y}" class="gl"/><text x="${Lp-5}" y="${y+4}" text-anchor="end" class="ax">${Math.round(mx*f)}</text>`});
@@ -271,7 +271,7 @@ function pZrc(){const R=DATA.ZR,ix=zIdx(),nm=S.d<0?"Kohat Division":DATA.D[S.d],
  const hd=["District"];for(let w=1;w<=ZW;w++)hd.push(w);hd.push("Total");
  const cls=v=>v==null?"":v===0?"zc0":v<=2?"zc1":v<=9?"zc2":v<=24?"zc3":"zc4";
  const hrow=(label,ix2,tot)=>{const r=[{v:label,c:tot?"pxt":""}];for(let w=0;w<ZW;w++){const v=zcSum(ix2,k,w,w);r.push({v:v==null?"–":v,c:cls(v)})}r.push({v:(zcSum(ix2,k,0,ZW-1)||0).toLocaleString(),c:"pxt"});return r};
- const hr=(S.d<0?DATA.D.map(n=>hrow(n,[R.n.indexOf(n.toUpperCase())])):[hrow(DATA.D[S.d],[R.n.indexOf(DATA.D[S.d].toUpperCase())])]);if(S.d<0)hr.push(hrow("Kohat Division",ix,1));hr.push(hrow("Khyber Pakhtunkhwa",zAll(),1));
+ const hr=(S.d<0?DATA.D.map(n=>hrow(n,[R.n.indexOf(n.toUpperCase())])):[hrow(DATA.D[S.d],[R.n.indexOf(DATA.D[S.d].toUpperCase())])]);if(S.d<0)hr.push(hrow("Kohat Division",ix,1));
  h+=card(ZCN[k]+" by district and week","Each cell is the number of "+ZCL[k]+" in that week. A dash means no data for the week.",`<div class="svlg"><span><b class="zc0"></b>0</span><span><b class="zc1"></b>1 to 2</span><span><b class="zc2"></b>3 to 9</span><span><b class="zc3"></b>10 to 24</span><span><b class="zc4"></b>25 or more</span></div>`+tbl(hd,hr,"sc zh"));
  return h}
 function pZrf(){const Z=DATA.ZF,W=Z.wk,k=S.zc,ki=6+{a:0,m:1,t:2}[k],sc=S.d<0?Z.f:Z.f.filter(r=>r[0]===S.d),nm=S.d<0?"Kohat Division":DATA.D[S.d];
