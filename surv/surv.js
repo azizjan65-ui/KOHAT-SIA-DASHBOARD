@@ -284,6 +284,7 @@ function pZrf(){const Z=DATA.ZF,W=Z.wk,k=S.zc,ki=6+{a:0,m:1,t:2}[k],sc=S.d<0?Z.f
  const cls=v=>v==null?"":v===0?"zc0":v<=2?"zc1":v<=9?"zc2":v<=24?"zc3":"zc4";
  const hd=["Facility","District","Tehsil","UC","Total","Weeks with cases","Last week"];for(let w=1;w<=W;w++)hd.push(w);
  const hr=rows.map(r=>{const a=r[ki],lw=a.map((v,i)=>v>0?i+1:0).reduce((x,y)=>Math.max(x,y),0);return[r[3],DATA.D[r[0]],r[1],r[2],{v:tot(r,t0),c:"pxt"},{v:wks(a),c:"num"},{v:lw,c:"num"},...a.map(v=>({v:v==null?"–":v,c:cls(v)}))]});
+ if(rows.length){const ws=[];for(let w=0;w<W;w++){let v=0,has=false;rows.forEach(r=>{const x=r[ki][w];if(x!=null){v+=x;has=true}});ws.push({v:has?v:"–",c:"pxt"})}const lw=ws.reduce((m,x,i)=>x.v>0?i+1:m,0);hr.push([{v:nm+" total ("+rows.length+" facilities)",c:"pxt"},{v:"",c:"pxt"},{v:"",c:"pxt"},{v:"",c:"pxt"},{v:rows.reduce((x,r)=>x+tot(r,t0),0).toLocaleString(),c:"pxt"},{v:"",c:"pxt"},{v:lw,c:"pxt"},...ws])}
  h+=card(ZCN[k]+" by facility and week, "+nm,rows.length+" of "+sc.length+" facilities reported "+ZCL[k]+". Each cell is the number reported that week; a dash means no report received.",seg+`<div class="svlg"><span><b class="zc0"></b>0</span><span><b class="zc1"></b>1 to 2</span><span><b class="zc2"></b>3 to 9</span><span><b class="zc3"></b>10 to 24</span><span><b class="zc4"></b>25 or more</span></div>`+(rows.length?tbl(hd,hr,"sc zh zf"):`<p class="svs">No facility reported ${ZCL[k]} in this period.</p>`));
  return h}
 function pAsv(){const A=DATA.ASV,ss=asvSites(),nm=S.d<0?"Kohat Division":DATA.D[S.d];
