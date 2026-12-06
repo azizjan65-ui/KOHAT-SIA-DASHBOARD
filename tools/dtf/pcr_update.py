@@ -13,6 +13,15 @@ def sub(sh, a, b):
         for r in p.runs:
             if a in r.text: r.text = r.text.replace(a, b); n += 1
     return n
+def strip(p):
+    # drop the embedded chart workbooks of the appended charts (files stay small; charts keep their cached values)
+    from pptx.oxml.ns import qn
+    for sl in list(p.slides)[-6:]:
+        for sh in sl.shapes:
+            if sh.has_chart:
+                cp = sh.chart.part; ed = cp._element.find(qn('c:externalData'))
+                if ed is not None:
+                    rid = ed.get(qn('r:id')); cp._element.remove(ed); cp.drop_rel(rid)
 def do(path):
     p = Presentation(io.BytesIO(base64.b64decode(open(path).read())))
     name = os.path.basename(path); m = re.match(r'(\w+?)_pcrc?_', name); area = m.group(1)
@@ -47,7 +56,7 @@ def do(path):
         st(g[1], '6'); st(g[2], 'NID Dec 2026 pre-campaign readiness'); st(g[3], 'NEAP readiness, AIC and team trainings, MPQA and its issues, before the next campaign')
     n = len(p.slides._sldIdLst)
     ready.section(p, area, footer or f'{area.title()} · {NEW}', n + 1)
-    buf = io.BytesIO(); p.save(buf); open(path, 'w').write(base64.b64encode(buf.getvalue()).decode()); return len(p.slides._sldIdLst)
+    strip(p); buf = io.BytesIO(); p.save(buf); open(path, 'w').write(base64.b64encode(buf.getvalue()).decode()); return len(p.slides._sldIdLst)
 if __name__ == '__main__':
     fs = sorted(glob.glob(os.path.join(ROOT, 'decks', '*_pcr*_*.pptx.txt'))) if len(sys.argv) < 2 else sys.argv[1:]
     for f in fs: print(os.path.basename(f), do(f), flush=True)
