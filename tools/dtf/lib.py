@@ -113,10 +113,11 @@ def _cell_border(cell,color=C['line'],bottom=True,w=6350):
     fills=[e for e in tcPr if e.tag in (qn('a:solidFill'),qn('a:noFill'))]
     for f in fills: tcPr.remove(f); tcPr.append(f)
 
-def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_size=10.5,fmt=None,align=None,head_fill='teal',zebra=True,bold_last=False,first_bold=True):
+def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_size=10.5,fmt=None,align=None,head_fill='teal',zebra=True,bold_last=False,first_bold=True,groups=None):
     """rows: list of lists of str or (str,{fill,color,bold}) ; widths relative."""
-    nr=len(rows)+1; nc=len(header_row); tot=sum(widths)
-    gs=sl.shapes.add_table(nr,nc,Inches(x),Inches(y),Inches(w),Inches(head_h+row_h*len(rows)))
+    H0=2 if groups else 1
+    nr=len(rows)+H0; nc=len(header_row); tot=sum(widths)
+    gs=sl.shapes.add_table(nr,nc,Inches(x),Inches(y),Inches(w),Inches(head_h*H0+row_h*len(rows)))
     tb=gs.table
     tblPr=gs._element.graphic.graphicData.tbl.tblPr
     tblPr.set('firstRow','0'); tblPr.set('bandRow','0')
@@ -124,8 +125,8 @@ def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_si
     if sid is None: sid=etree.SubElement(tblPr,qn('a:tableStyleId'))
     sid.text='{2D5ABB26-0587-4C30-8999-92F81FD0307C}'
     for i,wd in enumerate(widths): tb.columns[i].width=Inches(w*wd/tot)
-    tb.rows[0].height=Inches(head_h)
-    for r in range(1,nr): tb.rows[r].height=Inches(row_h)
+    for r in range(H0): tb.rows[r].height=Inches(head_h)
+    for r in range(H0,nr): tb.rows[r].height=Inches(row_h)
     align=align or (['l']+['c']*(nc-1))
     def setc(cell,val,opts,al,sz,bold,color,fill):
         cell.margin_left=cell.margin_right=Inches(0.07); cell.margin_top=cell.margin_bottom=Inches(0.02)
@@ -136,10 +137,16 @@ def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_si
             rn=p.add_run(); rn.text=line; f=rn.font; f.size=Pt(sz); f.bold=bold; f.name=FONT; f.color.rgb=rgb(C.get(color,color))
         if fill: cell.fill.solid(); cell.fill.fore_color.rgb=rgb(C.get(fill,fill))
         else: cell.fill.background()
+    if groups:
+        c0=0
+        for lab,span in groups:
+            cell=tb.cell(0,c0); setc(cell,lab,{},'c' if lab else 'l',head_size,True,'white',head_fill); _cell_border(cell,'FFFFFF' if lab else C['teal'],bool(lab),12700)
+            if span>1: cell.merge(tb.cell(0,c0+span-1))
+            c0+=span
     for c,hv in enumerate(header_row):
-        cell=tb.cell(0,c); setc(cell,hv,{},align[c] if c else 'l',head_size,True,'white',head_fill); _cell_border(cell,C['teal'],False)
-    for r,row in enumerate(rows,1):
-        last=bold_last and r==len(rows)
+        cell=tb.cell(H0-1,c); setc(cell,hv,{},align[c] if c else 'l',head_size,True,'white',head_fill if not groups else C['teal2']); _cell_border(cell,C['teal'],False)
+    for r,row in enumerate(rows,H0):
+        last=bold_last and r==nr-1
         for c,v in enumerate(row):
             o={}
             if isinstance(v,tuple): v,o=v

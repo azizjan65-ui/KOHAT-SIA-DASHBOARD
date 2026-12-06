@@ -39,3 +39,23 @@ os.makedirs(os.path.join(HERE,'maps'),exist_ok=True)
 fig.savefig(os.path.join(HERE,'maps','recent_cases.png'),facecolor='white'); 
 print((max(xs)-min(xs)+.04)/(max(ys)-min(ys)+.04))
 json.dump({str(k):v for k,v in recent.items()},open(os.path.join(HERE,'maps','recent_cases.json'),'w'))
+
+# ---- Karak only map: the most recent Karak case, with earlier Karak cases for context
+fig,ax=plt.subplots(figsize=(6.0,6.0),dpi=200); xs=[];ys=[]
+kc=[c for c in cf if c['d']==1]; kr=recent[1]
+for di,teh,name,rings in g['uc']:
+    if di!=1: continue
+    hit=(name.upper().replace(' ','').replace('.','')==kr['ucn'].upper().replace(' ','').replace('.',''))
+    for r in rings:
+        pts=[(x*k,y) for x,y in r]; xs+=[p[0] for p in pts]; ys+=[p[1] for p in pts]
+        ax.add_patch(Polygon(pts,closed=True,fc='#F2C9C4' if hit else '#E5DAF0',ec='white',lw=1.0))
+for c in kc:
+    if c is kr or c['ucn']==kr['ucn']: continue
+    ax.scatter([c['x']*k],[c['y']],s=190,marker='o',fc='#E67E22' if c['cls']!='WPV1' else '#C0392B',ec='white',lw=1.6,zorder=4,alpha=.85)
+    ax.text(c['x']*k,c['y'],str(c['year'])[2:],ha='center',va='center',color='white',fontsize=6.5,fontweight='bold',zorder=5)
+ax.scatter([kr['x']*k],[kr['y']],s=900,marker='o',fc='#C0392B',ec='white',lw=3,zorder=6)
+ax.text(kr['x']*k,kr['y'],str(kr['year'])[2:],ha='center',va='center',color='white',fontsize=13,fontweight='bold',zorder=7)
+ax.annotate('S.G. Khel UC',(kr['x']*k,kr['y']),xytext=(kr['x']*k-0.2,kr['y']-0.07),fontsize=12,fontweight='bold',color='#7B241C',arrowprops=dict(arrowstyle='-',color='#7B241C'),zorder=8)
+ax.set_xlim(min(xs)-.02,max(xs)+.02); ax.set_ylim(min(ys)-.07,max(ys)+.02); ax.set_aspect('equal'); ax.axis('off'); plt.subplots_adjust(0,0,1,1)
+fig.savefig(os.path.join(HERE,'maps','karak_case.png'),facecolor='white')
+print('karak',(max(xs)-min(xs)+.04)/(max(ys)-min(ys)+.04))

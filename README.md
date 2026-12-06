@@ -23,7 +23,7 @@ The decks folder is large (about 400 files). Use git, not the web uploader:
 Public repo = public site. Use a private repo + Pages only if your plan allows it.
 
 ## Divisional Task Force deck
-`tools/dtf/` builds the Commissioner-office deck (24 slides, including backup slides) from the dashboard's own numbers.
+`tools/dtf/` builds the Commissioner-office deck (27 slides, including backup slides) from the dashboard's own numbers.
 Refresh: `python3 tools/dtf/extract.py && python3 tools/dtf/recent_map.py && python3 tools/dtf/build.py` (needs python-pptx and Playwright/Chromium).
 It writes `decks/ALL_dtf.pptx.txt`, which the **Task Force PPT** button on the dashboard downloads.
 Defaults: upcoming campaign `NID Dec 2026`, briefed campaigns `SNID Sep 2026,SNID Nov 2026` (override with `DTF_CAMPAIGN`, `DTF_LAST2`).

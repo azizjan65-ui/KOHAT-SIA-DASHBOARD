@@ -19,7 +19,7 @@ o.tehsils=D.map(d=>new Set(DATA.prof.filter(u=>u.r===CAMP&&u.d===d).map(u=>u.t))
 const K=['n','tg','cv','cov','low95','low40','rm','cm','sd','rec','is','iv','lqn','lqP','lqI','lqF','mpn','mpP','mpI','mpF','smR'];
 o.cov={};[...INTRA].forEach(r=>{o.cov[r]=grp.map(([n,f])=>({nm:n,...pick(agg(UC.filter(x=>x.r===r&&f(x))),K)}))});
 
-o.lqFail={};LAST2.forEach(r=>{o.lqFail[r]=UC.filter(x=>x.r===r&&x.lq&&x.lq!=='Pass').map(x=>({d:x.d,t:x.t,u:x.u,lq:x.lq,lm:x.lm}))});
+o.lqFail={};LAST2.forEach(r=>{o.lqFail[r]=UC.filter(x=>x.r===r&&x.lq&&x.lq!=='Pass').map(x=>({d:x.d,t:x.t,u:x.u,lq:x.lq,lm:x.lm,l1:x.l1,l2:x.l2,l3:x.l3,l4:x.l4,l5:x.l5,l6:x.l6}))});
 /* LQAS missed-children reasons, still-missed and UC lists */
 const sumk=(rows,k)=>rows.reduce((a,x)=>a+(x[k]||0),0);
 o.lqm={};LAST2.forEach(r=>{o.lqm[r]=grp.map(([n,f])=>{const z=UC.filter(x=>x.r===r&&f(x)&&x.lq);return {nm:n,lots:z.length,lm:sumk(z,'lm'),l1:sumk(z,'l1'),l2:sumk(z,'l2'),l3:sumk(z,'l3'),l4:sumk(z,'l4'),l5:sumk(z,'l5'),l6:sumk(z,'l6')}})});
@@ -29,7 +29,7 @@ o.lowUC={};LAST2.forEach(r=>{o.lowUC[r]=UC.filter(x=>x.r===r&&x.cov!=null&&x.cov
 o.lowSD={};LAST2.forEach(r=>{o.lowSD[r]=UC.filter(x=>x.r===r&&x.sd!=null&&x.rm>0&&Math.round(x.sd*100)<40).length});
 /* MPQA for the briefed campaigns and the upcoming one */
 o.mpqR={};[...LAST2,CAMP].forEach(r=>{o.mpqR[r]=grp.map(([n])=>{const z=DATA.mpq.filter(x=>x.r===r&&(n==='DIVISION'||x.d===n));const av=k=>z.length?z.reduce((a,x)=>a+(x[k]||0),0)/z.length:null;return {nm:n,n_uc:z.length,pass:z.filter(x=>x.mp>=90).length,int:z.filter(x=>x.mp>=70&&x.mp<90).length,fail:z.filter(x=>x.mp<70).length,mp:av('mp'),ds:av('ds'),fv:av('fv')}})});
-o.mpqLowR={};[...LAST2,CAMP].forEach(r=>{o.mpqLowR[r]=DATA.mpq.filter(x=>x.r===r&&x.mp!=null&&x.mp<90).map(x=>({d:x.d,t:x.t,u:x.u,mp:x.mp}))});
+o.mpqLowR={};[...LAST2,CAMP].forEach(r=>{o.mpqLowR[r]=DATA.mpq.filter(x=>x.r===r&&x.mp!=null&&x.mp<90).map(x=>({d:x.d,t:x.t,u:x.u,mp:x.mp,ds:x.ds,fv:x.fv,s:x.s}))});o.mpqi=DATA.mpqi;
 /* ICM */
 o.icm={};LAST2.forEach(r=>{o.icm[r]=grp.map(([n,f])=>{const a=iAgg({round:r},{d:n==='DIVISION'?'ALL':n,t:'ALL'});return {nm:n,...pick(a,['cl','hh','seen','vac','nt','tv','away','ref','rec','fmp','ts','fm','poor','miss','dm','dmp'])}})});
 /* market survey */
