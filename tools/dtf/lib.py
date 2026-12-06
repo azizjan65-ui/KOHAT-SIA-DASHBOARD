@@ -158,10 +158,13 @@ def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_si
         for gi,(lab,span) in enumerate(groups):
             gf=(group_fills[gi] if group_fills else head_fill)
             for q in range(span): colg[c0+q]=gf
-            cell=tb.cell(0,c0); setc(cell,lab,{},'c' if lab else 'l',head_size,True,'white',gf); _cell_border(cell,'FFFFFF' if lab else gf,bool(lab),12700,**({**sides(0,c0),'right':sides(0,c0+span-1)['right']} if block_box else {'left':(C['bg'],50800) if c0 in block_starts else None}))
+            cell=tb.cell(0,c0); setc(cell,lab,{},'c' if lab else 'l',head_size,True,'white',gf); _cell_border(cell,gf,False,12700,**({**sides(0,c0),'right':sides(0,c0+span-1)['right']} if block_box else {'left':(C['bg'],50800) if c0 in block_starts else None}))
             if span>1:
-                for q in range(1,span): _cell_border(tb.cell(0,c0+q),'FFFFFF' if lab else gf,bool(lab),12700,**sides(0,c0+q))
+                for q in range(1,span): _cell_border(tb.cell(0,c0+q),gf,False,12700,**sides(0,c0+q))
                 cell.merge(tb.cell(0,c0+span-1))
+            if lab:
+                gx=x+w*sum(widths[:c0])/tot; gw=w*sum(widths[c0:c0+span])/tot
+                rect(sl,gx+gw*0.15,y+head_h-0.05,gw*0.70,0.014,fill='FFFFFF')
             c0+=span
     for c,hv in enumerate(header_row):
         cell=tb.cell(H0-1,c); setc(cell,hv,{},align[c] if c else 'l',head_size,True,'white',colg[c] if groups else head_fill); _cell_border(cell,colg[c] if groups else C['teal'],False,**(sides(H0-1,c) if block_box else {'left':(C['bg'],50800) if c in block_starts else None}))
