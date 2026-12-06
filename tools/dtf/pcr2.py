@@ -8,7 +8,7 @@ from pcrlib import *
 from pptx import Presentation
 from pptx.util import Inches
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-import aicslide
+import aicslide, pcr3
 
 def rx(*pats):
     return [re.compile(p, re.I) for p in pats]
@@ -68,10 +68,14 @@ def restructure(path, log):
     backup = []
     # ---- new: AIC/UCMO training monitoring slide
     camps = aicslide.camps_of(cover)
-    aic = aicslide.build(p, area, camps, team[0] if team else (rd_camp[0] if rd_camp else S[2]), log)
+    tpl_ = team[0] if team else (rd_camp[0] if rd_camp else S[2])
+    aic = pcr3.build_aic(p, area, camps, tpl_, log)
+    team_cmp = pcr3.build_team_cmp(p, tpl_, tr_all, log) if tr_all else None
+    latest = max(camps, key=pcr3.ROUNDS.index) if camps else None
+    ls = pcr3.short(latest) if latest else ''
+    mp_int = [x for x in mp_lists if re.search(r'NEEDING.*' + re.escape(ls) + r'\b', ttl(x)) and pcr3.tables(x)] if ls else []
     # ---- readiness issues (merged into one backup slide when they fit)
-    mrg = stack(p, rd_iss, 'Readiness issues by ' + ('district' if area == 'ALL' else 'tehsil') + ' and by UC') if len(rd_iss) > 1 else None
-    if len(rd_iss) > 1 and mrg is None: log.append('readiness issues not merged (too tall)')
+    mrg = None
     # ---- MPQA: two slides (result by tehsil; main issues), UC lists to backup
     # ---- merged UC lists below benchmark
     def merge_or_keep(lst, title):
@@ -83,16 +87,18 @@ def restructure(path, log):
     m95 = merge_or_keep(b95, T[S.index(b95[0])] if b95 else '')
     m40 = merge_or_keep(b40, T[S.index(b40[0])] if b40 else '')
     # ---- LQAS and market survey: one slide each
-    lq = None
-    if lq_res and lq_reason:
-        lq = stack(p, lq_res[:1] + lq_reason[:1] + lq_list[:1], 'LQAS: result, missed children by reason and UCs that did not pass', smin=0.55)
+    lq = pcr3.build_lqas(p, lq_res[0] if lq_res else tpl_, area, camps, log)
+    if lq is None and lq_res and lq_reason:
+        lq = stack(p, lq_res[:1] + lq_reason[:1] + lq_list[:1], 'LQAS: result, missed children by reason and UCs that did not pass', smin=0.5)
         if lq is None: log.append('lqas not merged')
     ms = None
     if ms_camp:
-        ms = stack(p, ms_camp + ms_teh[:1], 'Market survey by campaign and by ' + ('district' if area == 'ALL' else 'tehsil'))
-        if ms is None: log.append('market survey not merged')
+        ms = pcr3.build_ms(p, ms_camp[0], area, ms_camp, ms_teh, log)
+        if ms is None: log.append('market survey not built')
     # ---- HRA: two slides
     hA = stack(p, h_over[:1] + h_risk[:1], 'HRA: UC risk overview and movement by ' + ('district' if area == 'ALL' else 'tehsil'), smin=0.6) if h_over else None
+    _t = hA if hA is not None else ((h_risk[0] if h_risk else h_over[0]) if h_over else None)
+    if _t is not None: pcr3.declined_card(_t, h_lists, area, bottom=hA is None)
     hB = None
     mp2 = h_maps[-2:]
     if mp2:
@@ -104,14 +110,16 @@ def restructure(path, log):
         yb = max(bots) + 0.05
         if h_avg: place(hB, h_avg[0], 0.45, yb, 6.2, 6.95 - yb)
         if h_key: place(hB, h_key[0], 6.85, yb, 6.05, 6.95 - yb)
+    icm_p = pcr3.build_icm(p, icm_main[0], area, latest, 'pa', log) if (icm_main and latest) else None
+    icm_m = pcr3.build_icm(p, icm_main[0], area, latest, 'ma', log) if (icm_main and latest) else None
     # ---- final order
     cons = {id(x) for x in removed}
     order = [cover, contents]
     if pre_div is not None: order.append(pre_div)
     if aic is not None: order.append(aic)
-    order += team[:1] + rd_camp + mp_res + mp_iss
+    order += team[:1] + ([team_cmp] if team_cmp is not None else []) + rd_camp + mp_res + mp_int + mp_iss
     if intra_div is not None: order.append(intra_div)
-    order += reach + cov + sdc + msum + wh + top10 + other + m95 + m40 + icm_main
+    order += reach + msum + wh + top10 + other + m95 + m40 + icm_main[:1] + [x for x in (icm_p, icm_m) if x is not None]
     if m95 and len(b95) > 1 and m95[0] not in b95: cons |= {id(x) for x in b95}
     if m40 and len(b40) > 1 and m40[0] not in b40: cons |= {id(x) for x in b40}
     if post_div is not None: order.append(post_div)
@@ -128,18 +136,6 @@ def restructure(path, log):
     if hB is not None:
         order.append(hB); cons |= {id(x) for x in mp2} | ({id(h_avg[0])} if h_avg else set()) | ({id(h_key[0])} if h_key else set())
     else: order += h_maps[:2] + h_avg[:1] + h_key[:1]
-    if mrg is not None: cons |= {id(x) for x in rd_iss}
-    inorder = {id(x) for x in order}
-    bk = rd_teh + ([mrg] if mrg is not None else rd_iss) + mp_lists + tr_below + tr_iss + tr_all + team[1:] + icm_bk
-    bk_ids = {id(x) for x in bk}
-    extra = [s for s in S if id(s) not in inorder and id(s) not in bk_ids and id(s) not in cons and id(s) not in {id(x) for x in rest} and s not in (prof_div, bk_div)]
-    if bk_div is None and (bk or extra or rest):
-        bk_div = divider_like(p, pre_div or intra_div, 'B', 'Backup slides', 'Tehsil-level and UC lists, training and market survey detail, ICM detail and HRA lists')
-    if bk_div is not None:
-        tx = [sh for sh in bk_div.shapes if sh.has_text_frame and sh.text_frame.text.strip()]
-        if len(tx) >= 3: settext(tx[2], 'Tehsil-level and UC lists, training, ICM, market survey and HRA detail, still leftover and FFM')
-        order.append(bk_div)
-    order += bk + extra + rest
     reorder(p, order)
     return p, area
 
