@@ -533,13 +533,13 @@ for kind, lab in (('pa', 'poorly covered areas'), ('ma', 'missed areas')):
         text(sl, lx + 0.22, ly - 0.01, 1.4, 0.3, c.replace(' 2026', ''), 10.5, False, 'muted'); lx += 1.45
     x0 = 0.45 + mw + 0.3; w = 12.9 - x0
     text(sl, x0, 1.25, w, 0.45, f'{len(rows)} UCs: ' + ', '.join(f'{c.replace(" 2026", "")} {sum(x[key] for x in data[c])} areas in {len(data[c])} UCs' for c in camps), 11, True, 'teal')
-    per = 17
-    pcr3.icm_panels(sl, x0, 1.75, w, rows[:per * 2], camps, 'ALL', per, 2)
+    per = 16
+    pcr3.icm_panels(sl, x0, 1.75, w, rows[:per * 2], camps, 'ALL', per, 2, allrows=rows, total=len(rows) <= per * 2)
     rest = rows[per * 2:]; n = 0
     while rest:
         n += 1; sl2 = dk.slide(); header(dk, sl2, ttl_ + f' (continued {n})', 'UCs grouped by district, most areas first', 4, source='Source: ICM data. – = not listed in that campaign.')
-        chunk = rest[:63]; rest = rest[63:]
-        pcr3.icm_panels(sl2, 0.45, 1.3, 12.4, chunk, camps, 'ALL', 21, 3, rh=0.235)
+        chunk = rest[:60]; rest = rest[60:]
+        pcr3.icm_panels(sl2, 0.45, 1.3, 12.4, chunk, camps, 'ALL', 20, 3, rh=0.235, allrows=rows, total=not rest)
 
 os.makedirs(os.path.join(HERE, 'out'), exist_ok=True)
 out = os.path.join(HERE, 'out', 'Divisional_Task_Force_Meeting.pptx'); dk.save(out)

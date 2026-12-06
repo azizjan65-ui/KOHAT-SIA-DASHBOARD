@@ -247,3 +247,26 @@ def fix_hra(sl):
         t.left = Inches(x + 0.15); t.top = Inches(y - 0.02); t.width = Inches(6.0); t.height = Inches(0.46)
         for pa in t.text_frame.paragraphs:
             for ru in pa.runs: ru.font.size = Pt(11)
+
+def fit_table(sl, bottom=6.6):
+    tb = max((s for s in sl.shapes if s.has_table), key=lambda s: s.width * s.height, default=None)
+    if tb is None: return
+    t = tb.table; n = len(t.rows); top = tb.top / 914400
+    rh = (bottom - top) / n
+    fs = max(9, min(14, int(rh * 72 / 2.6)))
+    for r in t.rows:
+        r.height = Inches(rh)
+        for c in r.cells:
+            c.margin_top = c.margin_bottom = Inches(0.02)
+            for pa in c.text_frame.paragraphs:
+                for ru in pa.runs: ru.font.size = Pt(fs)
+    tb.height = Inches(rh * n)
+def shrink_mpqa(sl):
+    tb = next((s for s in sl.shapes if s.has_table), None)
+    if tb is None: return
+    n = len(tb.table.rows) - 1
+    fs = 10 if n <= 5 else (9 if n <= 7 else 8)
+    for ri, r in enumerate(tb.table.rows):
+        for c in r.cells:
+            for pa in c.text_frame.paragraphs:
+                for ru in pa.runs: ru.font.size = Pt(fs if ri else fs)

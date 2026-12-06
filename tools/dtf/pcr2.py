@@ -9,6 +9,7 @@ from pptx import Presentation
 from pptx.util import Inches
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 import aicslide, pcr3, pcr4
+from lib import text
 
 def rx(*pats):
     return [re.compile(p, re.I) for p in pats]
@@ -77,7 +78,7 @@ def restructure(path, log):
     mp_f = [x for x in mp_lists if re.search(r'FAILED.*' + re.escape(ls) + r'\b', ttl(x)) and pcr3.tables(x)] if ls else []
     if mp_int and mp_f: pcr3.merge_mpqa(mp_int[0], mp_f[0])
     elif mp_f and not mp_int: mp_int = mp_f
-    for x in mp_int: pcr4.mpqa_result_col(x); pcr4.mpqa_legend(x)
+    for x in mp_int: pcr4.mpqa_result_col(x); pcr4.shrink_mpqa(x); pcr4.mpqa_legend(x)
     for x in mp_res + mp_iss: pcr4.mpqa_legend(x)
     dsl = None
     if area == 'ALL':
@@ -115,13 +116,16 @@ def restructure(path, log):
         wmap = 12.45 / len(mp2); y2 = 1.2
         bots = []
         for k, m in enumerate(mp2):
-            r = place(hB, m, 0.45 + k * wmap, 1.2, wmap - 0.1, 3.55, notes=False); bots.append(r[0])
+            mm = re.search(r'((?:SNID|NID) (?:Apr|May|Sep|Nov|Dec) 2026)', ttl(m))
+            if mm: text(hB, 0.45 + k * wmap, 1.15, wmap - 0.1, 0.3, mm.group(1), 13, True, 'teal')
+            r = place(hB, m, 0.45 + k * wmap, 1.5, wmap - 0.1, 3.3, notes=False); bots.append(r[0])
         yb = max(bots) + 0.05
         if h_avg: place(hB, h_avg[0], 0.45, yb, 6.2, 6.95 - yb)
         if h_key: place(hB, h_key[0], 6.85, yb, 6.05, 6.95 - yb)
-        pcr4.fix_hra(hB)
+        if area == 'ALL': pcr4.fix_hra(hB)
     icm_p = pcr3.build_icm(p, icm_main[0], area, camps, 'pa', log) if (icm_main and camps) else []
     icm_m = pcr3.build_icm(p, icm_main[0], area, camps, 'ma', log) if (icm_main and camps) else []
+    for x in msum + icm_main[:1]: pcr4.fit_table(x)
     # ---- final order
     cons = {id(x) for x in removed}
     order = [cover, contents]

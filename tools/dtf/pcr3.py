@@ -266,7 +266,7 @@ def icm_map(area, camps, kind, data):
 
 GFILL = {'HANGU': 'DDEFEA', 'KARAK': 'EAF1D9', 'KOHAT': 'E6E0F0', 'KURRAM': 'F6E7D0', 'ORAKZAI': 'E1E7F2'}
 TFILL = ['DDEFEA', 'EAF1D9', 'E6E0F0', 'F6E7D0']
-def icm_panels(sl, x0, y0, w, rows, camps, area, per_panel, npanel, rh=0.265):
+def icm_panels(sl, x0, y0, w, rows, camps, area, per_panel, npanel, rh=0.265, allrows=None, total=False):
     """rows: list of dicts {d, t, u, v:{camp: n}} already ordered in blocks. Block = district (Division) or tehsil (district); first column is the block name, then the UC."""
     k = len(camps); gl = 'District' if area == 'ALL' else 'Tehsil'
     cols = [gl, 'Union council'] + [short(c) for c in camps]
@@ -278,11 +278,14 @@ def icm_panels(sl, x0, y0, w, rows, camps, area, per_panel, npanel, rh=0.265):
         return r
     parts = [rows[i * per_panel:(i + 1) * per_panel] for i in range(npanel)]
     parts = [q for q in parts if q]
+    tot_row = None
+    if total:
+        tot_row = [('Total', {'fill': 'D9E4E1', 'bold': True}), (f'{len(allrows or rows)} UCs', {'fill': 'D9E4E1', 'bold': True})] + [(str(sum(e['v'].get(c, 0) for e in (allrows or rows))), {'fill': 'D9E4E1', 'bold': True}) for c in camps]
     gap = 0.15; w2 = (w - gap * (len(parts) - 1)) / len(parts)
     cw = [1.0, 1.5] + [0.5] * k; sc = w2 / sum(cw); cw = [v * sc for v in cw]
     fs = 9.5 if w2 > 3.6 else 9
     for j, part in enumerate(parts):
-        table(sl, x0 + j * (w2 + gap), y0, w2, cols, [cells(e) for e in part], cw, row_h=rh, head_h=0.36, size=fs, head_size=8.5, align=['l', 'l'] + ['c'] * k, first_bold=False, zebra=False, floor=8)
+        table(sl, x0 + j * (w2 + gap), y0, w2, cols, [cells(e) for e in part] + ([tot_row] if (tot_row and j == len(parts) - 1) else []), cw, row_h=rh, head_h=0.36, size=fs, head_size=8.5, align=['l', 'l'] + ['c'] * k, first_bold=False, zebra=False, floor=8)
 
 def icm_rows_blocked(area, camps, key):
     data = {c: [x for x in icm_rows(area, c) if x[key] > 0] for c in camps}
@@ -312,15 +315,15 @@ def build_icm(p, tpl, area, camps, kind, log):
     x0 = 0.45 + mw + 0.3; w = 12.9 - x0
     tots = {c: sum(x[key] for x in data[c]) for c in camps}
     text(sl, x0, 1.2, w, 0.5, f'{len(rows)} UCs with {lab}: ' + ', '.join(f'{short(c)} {len(data[c])} UCs / {tots[c]} areas' for c in camps), 11, True, 'teal')
-    per = 17; first = rows[:per * 2]
-    icm_panels(sl, x0, 1.75, w, first, camps, area, per if len(first) > per else per, 2)
+    per = 16; first = rows[:per * 2]
+    icm_panels(sl, x0, 1.75, w, first, camps, area, per, 2, allrows=rows, total=len(rows) <= per * 2)
     note = 'Source: ICM data. Areas = clusters found by monitors. UCs are grouped by ' + ('district' if area == 'ALL' else 'tehsil') + ', most areas first. – = not listed in that campaign.'
     text(sl, 0.45, 6.75, 12.4, 0.3, note + (' Continued on the next slide.' if len(rows) > per * 2 else ''), 10, False, 'muted', italic=True)
     rest = rows[per * 2:]; n = 0
     while rest:
         n += 1; sl2 = new_slide(p, tpl, title + f' (continued {n})'); out.append(sl2)
-        chunk = rest[:21 * 3]; rest = rest[21 * 3:]
-        icm_panels(sl2, 0.45, 1.25, 12.4, chunk, camps, area, 21, 3, rh=0.235)
+        chunk = rest[:20 * 3]; rest = rest[20 * 3:]
+        icm_panels(sl2, 0.45, 1.25, 12.4, chunk, camps, area, 20, 3, rh=0.235, allrows=rows, total=not rest)
         text(sl2, 0.45, 6.75, 12.4, 0.3, 'Source: ICM data. UCs grouped by ' + ('district' if area == 'ALL' else 'tehsil') + ', most areas first. – = not listed in that campaign.', 10, False, 'muted', italic=True)
     return out
 
