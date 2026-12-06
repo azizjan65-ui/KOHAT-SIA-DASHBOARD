@@ -23,7 +23,6 @@ for di, nm in enumerate(D):
         if c['d'] != di: continue
         col = '#C0392B' if c['cls'] == 'WPV1' else '#E67E22'
         ax.scatter([c['x'] * k], [c['y']], s=300, fc=col, ec='white', lw=2.2, zorder=5)
-        ax.text(c['x'] * k, c['y'], str(c['year'])[2:], ha='center', va='center', color='white', fontsize=6.5, fontweight='bold', zorder=6)
     ax.set_xlim(min(xs) - .01, max(xs) + .01); ax.set_ylim(min(ys) - .01, max(ys) + .01); ax.set_aspect('equal'); ax.axis('off')
     plt.subplots_adjust(0, 0, 1, 1)
     f = os.path.join(HERE, 'maps', f'case_{nm}.png'); fig.savefig(f, facecolor='white'); plt.close(fig)

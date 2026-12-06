@@ -36,7 +36,7 @@ if dc:
     kpi(sl, 5.4, 1.28, 2.3, 1.15, mon(dc[0]['onset']), 'Latest onset', f"{dc[0]['ucn'].title()} UC", tone='fail')
     rows = [[(c['cls'], {'fill': C['fail_s'] if c['cls'] == 'WPV1' else C['watch_s'], 'color': 'fail' if c['cls'] == 'WPV1' else 'watch', 'bold': True}), str(c['year']), c['teh'].title(), c['ucn'].title(), c['epid'], mon(c['onset']), f"{c['age']} m", c['sex'], str(c['ri']), str(c['sia'])] for c in dc]
     table(sl, 0.5, 2.65, 12.35, ['Class', 'Year', 'Tehsil', 'Union council', 'EPID number', 'Onset', 'Age', 'Sex', 'RI doses', 'SIA doses'], rows, [1.2, 0.8, 2.0, 2.2, 1.7, 1.45, 0.8, 0.6, 0.8, 0.8], row_h=0.36, head_h=0.4, size=12, align=['c', 'c', 'l', 'l', 'c', 'c', 'c', 'c', 'c', 'c'], first_bold=False)
-sl = dk.slide(); header(dk, sl, f'Spot map: polio cases in {DN} district', 'Confirmed WPV1 (red) and polio-compatible (orange) cases; the number is the year of onset', None, source='Source: EOC case list and UC boundaries. Colours of the areas are tehsils.')
+sl = dk.slide(); header(dk, sl, f'Spot map: polio cases in {DN} district', 'Confirmed WPV1 (red) and polio-compatible (orange) cases', None, source='Source: EOC case list and UC boundaries. Colours of the areas are tehsils.')
 ih = 5.5; iw = min(ih * cm[AREA], 8.6); ih = iw / cm[AREA]
 sl.shapes.add_picture(os.path.join(HERE, 'maps', f'case_{AREA}.jpg'), Inches(0.5), Inches(1.25), Inches(iw), Inches(ih))
 cx = 0.5 + iw + 0.3; cw = W - cx - 0.48

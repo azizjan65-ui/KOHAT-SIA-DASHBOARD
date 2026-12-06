@@ -32,7 +32,6 @@ for di,c in recent.items():
     col='#C0392B' if c['cls']=='WPV1' else '#E67E22'
     x,y=c['x']*k,c['y']
     ax.scatter([x],[y],s=520,marker='o',fc=col,ec='white',lw=2.5,zorder=5)
-    ax.text(x,y,str(c['year'])[2:],ha='center',va='center',color='white',fontsize=9,fontweight='bold',zorder=6)
 ax.set_xlim(min(xs)-.02,max(xs)+.02); ax.set_ylim(min(ys)-.02,max(ys)+.02); ax.set_aspect('equal'); ax.axis('off')
 plt.subplots_adjust(0,0,1,1)
 os.makedirs(os.path.join(HERE,'maps'),exist_ok=True)
