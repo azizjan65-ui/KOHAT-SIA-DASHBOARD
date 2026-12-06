@@ -239,19 +239,19 @@ def build(DIST):
     # ================================================================ 5 surveillance
     tb = d['sv']['sv-sc'][0]['t']; bm = [None, None, 3, 1.6, 1, 80, 80, 90, 10, 3]
     pnum = lambda s: float(str(s).replace('%', '').replace(',', ''))
-    sl = dk.slide(); header(dk, sl, f'AFP surveillance in {NAME}, 2026', 'Year to date, rates annualised to a full year; Division shown for comparison', 5, source='Source: EDCS line list, data as of 26 Nov 2026. Rates per 100,000 children under 15. Green meets the benchmark, red does not.')
+    sl = dk.slide(); header(dk, sl, f'AFP surveillance in {NAME}, 2026', 'Year to date, rates annualised to a full year', 5, source='Source: EDCS line list, data as of 26 Nov 2026. Rates per 100,000 children under 15. Green meets the benchmark, red does not.')
     hdr = ['', 'AFP cases', 'NPAFP cases', 'NPAFP rate', 'True AFP rate', 'GBS rate', 'Stool adequacy', 'Notified ≤7 days', 'Investigated ≤48 h', 'NPEV %', 'Sabin-like %', 'Specimens']
     rws = []
     bench = [('Benchmark', {'bold': True, 'color': 'teal', 'fill': C['mint']}), ('', {'fill': C['mint']}), ('', {'fill': C['mint']})] + [(t, {'fill': C['mint'], 'color': 'teal', 'bold': True}) for t in ['3 or more', '1.6 or more', '1 or more', '80% or more', '80% or more', '90% or more', '10% or more', '3% or more']] + [('', {'fill': C['mint']})]
     mine = None
     for r in tb[1:]:
-        if r[0].upper() == DIST or r[0].upper().startswith('DIVISION'):
+        if r[0].upper() == DIST:
             row = [r[0].replace('Division', 'Kohat Division')]
             for kx, v in enumerate(r[1:], 1):
                 row.append(v if kx in (1, 2, 11) else (v, tone(pnum(v), bm[kx - 1])))
             if r[0].upper() == DIST: mine = r; rws.insert(0, row)
             else: rws.append(row)
-    table(sl, 0.5, 1.28, 12.35, hdr, [bench] + rws, [1.5, 0.8, 0.9, 0.95, 0.95, 0.85, 1.0, 1.05, 1.1, 0.8, 0.95, 1.0], row_h=0.45, head_h=0.55, size=12, head_size=10.5, bold_last=True)
+    table(sl, 0.5, 1.28, 12.35, hdr, [bench] + rws, [1.5, 0.8, 0.9, 0.95, 0.95, 0.85, 1.0, 1.05, 1.1, 0.8, 0.95, 1.0], row_h=0.45, head_h=0.55, size=12, head_size=10.5)
     low = []
     if mine:
         if pnum(mine[7]) < 80: low.append(f'notification within 7 days {mine[7]}')
@@ -260,9 +260,6 @@ def build(DIST):
         if pnum(mine[10]) < 3: low.append(f'Sabin-like isolation {mine[10]}')
         if pnum(mine[9]) < 10: low.append(f'NPEV isolation {mine[9]}')
     callout(sl, 0.5, 3.6, 12.35, 1.5, [[(f'{NAME}: NPAFP rate {mine[3]} and true AFP rate {mine[4]}; ' + ('below benchmark: ' + '; '.join(low) + '.' if low else 'all indicators meet the benchmarks.'), {'size': 13})]] if mine else [[('No AFP row for this district.', {'size': 13})]], 'Key message', 'teal')
-    trend = d['sv']['sv-sc'][1]['t']
-    text(sl, 0.5, 5.2, 8, 0.3, 'Kohat Division, trend by year', 12.5, True, 'teal')
-    table(sl, 0.5, 5.5, 8.5, ['Year', 'AFP cases', 'NPAFP rate', 'Stool adequacy', 'Notified ≤7 d', 'Investigated ≤48 h'], [[r[i] for i in (0, 1, 2, 5, 6, 7)] for r in trend[1:]][:2], [1.5, 0.9, 0.9, 1.1, 1.1, 1.3], row_h=0.3, head_h=0.34, size=10.5, head_size=9.5)
 
     # ---- ES
     es = d['sv']['sv-es'][1]['t'][1:]; mt = d['sv']['sv-es'][2]['t']; site_dist = {r[0]: r[1] for r in es}
