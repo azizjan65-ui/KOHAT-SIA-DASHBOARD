@@ -223,7 +223,7 @@ def geo():
 def icm_rows(area, rnd):
     ic = json.load(open(os.path.join(HERE, 'icm_uc.json')))
     return [x for x in ic.get(rnd, []) if area == 'ALL' or x['d'] == area]
-CCOL = ['#2E86C1', '#17A589', '#D68910', '#8E44AD']
+ICOL = ['#2E86C1', '#17A589', '#D68910', '#8E44AD']
 def icm_map(area, camps, kind, data):
     import matplotlib; matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -254,7 +254,7 @@ def icm_map(area, camps, kind, data):
         lst = sorted(lst, key=lambda t: t[1]); n = len(lst); top = max(t[0] for t in lst)
         for j, (v, ci) in enumerate(lst):
             px = cc[0] + (j - (n - 1) / 2) * dx * (1 + 0.04 * max(top - 1, 0))
-            ax.scatter([px], [cc[1]], s=size(v), fc=CCOL[ci], ec='white', lw=1.2, zorder=8)
+            ax.scatter([px], [cc[1]], s=size(v), fc=ICOL[ci], ec='white', lw=1.2, zorder=8)
             ax.text(px, cc[1], str(v), ha='center', va='center', fontsize=(7.5 if area != 'ALL' else 5.5) + (1 if v > 4 else 0), color='white', fontweight='bold', zorder=21)
     mb.label_districts(ax, area, xl, yl, avoid=[v[0] for v in spots.values()] if area == 'ALL' else None)
     ax.set_xlim(*xl); ax.set_ylim(*yl); ax.set_aspect('equal'); ax.axis('off'); plt.subplots_adjust(0, 0, 1, 1)
@@ -264,47 +264,65 @@ def icm_map(area, camps, kind, data):
     im = im.resize((1100, round(im.size[1] * 1100 / im.size[0]))); im.save(fn, 'JPEG', quality=58, optimize=True); os.remove(tmp)
     return fn, im.size[0] / im.size[1]
 
-def build_icm(p, tpl, area, camps, kind, log):
-    camps = sorted(camps, key=ROUNDS.index); key = 'pa' if kind == 'pa' else 'ma'
-    lab = 'poorly covered areas' if kind == 'pa' else 'missed areas'
+GFILL = {'HANGU': 'DDEFEA', 'KARAK': 'EAF1D9', 'KOHAT': 'E6E0F0', 'KURRAM': 'F6E7D0', 'ORAKZAI': 'E1E7F2'}
+TFILL = ['DDEFEA', 'EAF1D9', 'E6E0F0', 'F6E7D0']
+def icm_panels(sl, x0, y0, w, rows, camps, area, per_panel, npanel, rh=0.265):
+    """rows: list of dicts {d, t, u, v:{camp: n}} already ordered in blocks. Block = district (Division) or tehsil (district); first column is the block name, then the UC."""
+    k = len(camps); gl = 'District' if area == 'ALL' else 'Tehsil'
+    cols = [gl, 'Union council'] + [short(c) for c in camps]
+    tehs = sorted({e['t'] for e in rows})
+    def cells(e):
+        g = e['d'] if area == 'ALL' else e['t']; fill = GFILL[g] if area == 'ALL' else TFILL[tehs.index(e['t']) % 4]
+        r = [(g.title(), {'fill': fill, 'bold': True}), (e['u'].title(), {'fill': fill})]
+        for c in camps: r.append((str(e['v'][c]), {'fill': fill, 'bold': True}) if c in e['v'] else ('–', {'fill': fill}))
+        return r
+    parts = [rows[i * per_panel:(i + 1) * per_panel] for i in range(npanel)]
+    parts = [q for q in parts if q]
+    gap = 0.15; w2 = (w - gap * (len(parts) - 1)) / len(parts)
+    cw = [1.0, 1.5] + [0.5] * k; sc = w2 / sum(cw); cw = [v * sc for v in cw]
+    fs = 9.5 if w2 > 3.6 else 9
+    for j, part in enumerate(parts):
+        table(sl, x0 + j * (w2 + gap), y0, w2, cols, [cells(e) for e in part], cw, row_h=rh, head_h=0.36, size=fs, head_size=8.5, align=['l', 'l'] + ['c'] * k, first_bold=False, zebra=False, floor=8)
+
+def icm_rows_blocked(area, camps, key):
     data = {c: [x for x in icm_rows(area, c) if x[key] > 0] for c in camps}
-    title = f'ICM: UCs with {lab}, ' + ' vs '.join(short(c) for c in camps)
-    sl = new_slide(p, tpl, title)
     ucs = {}
     for c in camps:
         for x in data[c]:
             e = ucs.setdefault((x['d'], x['u']), {'d': x['d'], 't': x['t'], 'u': x['u'], 'v': {}}); e['v'][c] = x[key]
-    rows = sorted(ucs.values(), key=lambda e: (-sum(e['v'].values()), e['u']))
+    gk = (lambda e: D5.index(e['d'])) if area == 'ALL' else (lambda e: e['t'])
+    return data, sorted(ucs.values(), key=lambda e: (gk(e), -sum(e['v'].values()), e['u']))
+
+def build_icm(p, tpl, area, camps, kind, log):
+    camps = sorted(camps, key=ROUNDS.index); key = 'pa' if kind == 'pa' else 'ma'
+    lab = 'poorly covered areas' if kind == 'pa' else 'missed areas'
+    data, rows = icm_rows_blocked(area, camps, key)
+    title = f'ICM: UCs with {lab}, ' + ' vs '.join(short(c) for c in camps)
+    sl = new_slide(p, tpl, title); out = [sl]
     if not rows:
-        callout(sl, 0.6, 1.5, 12.1, 1.0, [[(f'The ICM monitors recorded no {lab} in {"Kohat Division" if area == "ALL" else area.title()} in the compared campaigns.', {'size': 14})]], 'ICM', 'pass'); return sl
+        callout(sl, 0.6, 1.5, 12.1, 1.0, [[(f'The ICM monitors recorded no {lab} in {"Kohat Division" if area == "ALL" else area.title()} in the compared campaigns.', {'size': 14})]], 'ICM', 'pass'); return out
     fn, ratio = icm_map(area, camps, kind, data)
-    mw = min(6.3, 4.85 * ratio); mh = mw / ratio
+    mw = min(5.3, 4.85 * ratio); mh = mw / ratio
     sl.shapes.add_picture(fn, Inches(0.45), Inches(1.25), Inches(mw), Inches(mh))
     lx = 0.5; ly = 1.25 + mh + 0.1
     for ci, c in enumerate(camps):
-        rect(sl, lx, ly + 0.04, 0.16, 0.16, CCOL[ci][1:], shape=MSO_SHAPE.OVAL)
+        rect(sl, lx, ly + 0.04, 0.16, 0.16, ICOL[ci][1:], shape=MSO_SHAPE.OVAL)
         text(sl, lx + 0.22, ly - 0.01, 1.4, 0.3, short(c), 10.5, False, 'muted'); lx += 1.45
     text(sl, 0.5, ly + 0.28, mw, 0.3, 'Number in the spot = areas found; bigger spot = more areas', 10, False, 'muted', italic=True)
     x0 = 0.45 + mw + 0.3; w = 12.9 - x0
     tots = {c: sum(x[key] for x in data[c]) for c in camps}
-    text(sl, x0, 1.2, w, 0.3, f'{len(rows)} UCs with {lab}: ' + ', '.join(f'{short(c)} {len(data[c])} UCs / {tots[c]} areas' for c in camps), 11.5, True, 'teal')
-    k = len(camps)
-    cols = ['Union council', 'District' if area == 'ALL' else 'Tehsil'] + [short(c) for c in camps]
-    def cells(e): return [e['u'].title(), (e['d'] if area == 'ALL' else e['t']).title()] + [((str(e['v'][c]), {'bold': True}) if c in e['v'] else '–') for c in camps]
-    shown = rows[:40]; big = len(shown) > 17
-    if not big:
-        cw = [1.9, 1.2] + [max(0.55, (w - 3.1) / k)] * k
-        sc = w / sum(cw); cw = [x * sc for x in cw]
-        table(sl, x0, 1.58, w, cols, [cells(e) for e in shown], cw, row_h=0.3, head_h=0.38, size=11, head_size=10, align=['l', 'l'] + ['c'] * k, first_bold=False, floor=9)
-    else:
-        half = math.ceil(len(shown) / 2); w2 = (w - 0.15) / 2
-        rh = min(0.28, 5.2 / (half + 1))
-        cw = [1.25, 0.9] + [0.5] * k; sc = w2 / sum(cw); cw = [x * sc for x in cw]
-        for j, part in enumerate((shown[:half], shown[half:])):
-            if part: table(sl, x0 + j * (w2 + 0.15), 1.58, w2, cols, [cells(e) for e in part], cw, row_h=rh, head_h=0.34, size=9, head_size=8.5, align=['l', 'l'] + ['c'] * k, first_bold=False, floor=8)
-    note = 'Source: ICM data. Areas = clusters found by monitors; sorted by total areas across the compared campaigns. – = not listed in that campaign.' + (f' Top 40 of {len(rows)} UCs shown.' if len(rows) > 40 else '')
-    text(sl, 0.45, 6.75, 12.4, 0.3, note, 10, False, 'muted', italic=True)
-    return sl
+    text(sl, x0, 1.2, w, 0.5, f'{len(rows)} UCs with {lab}: ' + ', '.join(f'{short(c)} {len(data[c])} UCs / {tots[c]} areas' for c in camps), 11, True, 'teal')
+    per = 17; first = rows[:per * 2]
+    icm_panels(sl, x0, 1.75, w, first, camps, area, per if len(first) > per else per, 2)
+    note = 'Source: ICM data. Areas = clusters found by monitors. UCs are grouped by ' + ('district' if area == 'ALL' else 'tehsil') + ', most areas first. – = not listed in that campaign.'
+    text(sl, 0.45, 6.75, 12.4, 0.3, note + (' Continued on the next slide.' if len(rows) > per * 2 else ''), 10, False, 'muted', italic=True)
+    rest = rows[per * 2:]; n = 0
+    while rest:
+        n += 1; sl2 = new_slide(p, tpl, title + f' (continued {n})'); out.append(sl2)
+        chunk = rest[:21 * 3]; rest = rest[21 * 3:]
+        icm_panels(sl2, 0.45, 1.25, 12.4, chunk, camps, area, 21, 3, rh=0.235)
+        text(sl2, 0.45, 6.75, 12.4, 0.3, 'Source: ICM data. UCs grouped by ' + ('district' if area == 'ALL' else 'tehsil') + ', most areas first. – = not listed in that campaign.', 10, False, 'muted', italic=True)
+    return out
 
 # ---------------------------------------------------------------- LQAS (one compact slide, all compared campaigns)
 def build_lqas(p, tpl, area, camps, log):
@@ -403,4 +421,4 @@ def merge_mpqa(inter, fail):
             if sh.has_text_frame and sh.text_frame.text.startswith('Score colours'): sh.top = Inches(6.8)
     for sh in inter.shapes:
         if sh.has_text_frame and sh.top < Inches(0.95) and sh.width > Inches(5) and 'NEEDING' in sh.text_frame.text:
-            settext(sh, sh.text_frame.text.replace('UCs NEEDING IMPROVEMENT (MPQA 70–89%)', 'UCs needing improvement (MPQA 70–89%) and failed (below 70%)'))
+            settext(sh, sh.text_frame.text.replace('UCs NEEDING IMPROVEMENT (MPQA 70–89%)', 'UCs needing improvement (70–89%) and failed (below 70%)'))

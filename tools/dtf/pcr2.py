@@ -8,7 +8,7 @@ from pcrlib import *
 from pptx import Presentation
 from pptx.util import Inches
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-import aicslide, pcr3
+import aicslide, pcr3, pcr4
 
 def rx(*pats):
     return [re.compile(p, re.I) for p in pats]
@@ -77,6 +77,12 @@ def restructure(path, log):
     mp_f = [x for x in mp_lists if re.search(r'FAILED.*' + re.escape(ls) + r'\b', ttl(x)) and pcr3.tables(x)] if ls else []
     if mp_int and mp_f: pcr3.merge_mpqa(mp_int[0], mp_f[0])
     elif mp_f and not mp_int: mp_int = mp_f
+    for x in mp_int: pcr4.mpqa_result_col(x); pcr4.mpqa_legend(x)
+    for x in mp_res + mp_iss: pcr4.mpqa_legend(x)
+    dsl = None
+    if area == 'ALL':
+        _a = pcr4.aic_d(p, tpl_, camps, log); _t = pcr4.team_d(p, tpl_, camps, team[0] if team else None, log); _i = pcr4.team_ind_d(p, tpl_, camps, log); _r = pcr4.ready_d(p, tpl_, rd_camp, rd_teh, camps, log)
+        dsl = ([_a] if _a is not None else []) + [x for x in (_t, _i, _r) if x is not None]
     # ---- readiness issues (merged into one backup slide when they fit)
     mrg = None
     # ---- MPQA: two slides (result by tehsil; main issues), UC lists to backup
@@ -113,16 +119,20 @@ def restructure(path, log):
         yb = max(bots) + 0.05
         if h_avg: place(hB, h_avg[0], 0.45, yb, 6.2, 6.95 - yb)
         if h_key: place(hB, h_key[0], 6.85, yb, 6.05, 6.95 - yb)
-    icm_p = pcr3.build_icm(p, icm_main[0], area, camps, 'pa', log) if (icm_main and camps) else None
-    icm_m = pcr3.build_icm(p, icm_main[0], area, camps, 'ma', log) if (icm_main and camps) else None
+        pcr4.fix_hra(hB)
+    icm_p = pcr3.build_icm(p, icm_main[0], area, camps, 'pa', log) if (icm_main and camps) else []
+    icm_m = pcr3.build_icm(p, icm_main[0], area, camps, 'ma', log) if (icm_main and camps) else []
     # ---- final order
     cons = {id(x) for x in removed}
     order = [cover, contents]
     if pre_div is not None: order.append(pre_div)
-    if aic is not None: order.append(aic)
-    order += team[:1] + ([team_cmp] if team_cmp is not None else []) + rd_camp + mp_res + mp_int + mp_iss
+    if dsl and len(dsl) == 4: order += dsl
+    else:
+        if aic is not None: order.append(aic)
+        order += team[:1] + ([team_cmp] if team_cmp is not None else []) + rd_camp
+    order += mp_res + mp_int + mp_iss
     if intra_div is not None: order.append(intra_div)
-    order += reach + msum + wh + top10 + other + m95 + m40 + icm_main[:1] + [x for x in (icm_p, icm_m) if x is not None]
+    order += reach + msum + wh + top10 + other + m95 + m40 + icm_main[:1] + icm_p + icm_m
     if m95 and len(b95) > 1 and m95[0] not in b95: cons |= {id(x) for x in b95}
     if m40 and len(b40) > 1 and m40[0] not in b40: cons |= {id(x) for x in b40}
     if post_div is not None: order.append(post_div)

@@ -519,32 +519,27 @@ for k, (S, iu) in enumerate(((S1, iu1), (S2, iu2))):
 import math, pcr3
 for kind, lab in (('pa', 'poorly covered areas'), ('ma', 'missed areas')):
     key = kind; camps = [L1, L2]
-    data = {c: [x for x in pcr3.icm_rows('ALL', c) if x[key] > 0] for c in camps}
-    ucs = {}
-    for c in camps:
-        for x in data[c]:
-            e = ucs.setdefault((x['d'], x['u']), {'d': x['d'], 'u': x['u'], 'v': {}}); e['v'][c] = x[key]
-    rows = sorted(ucs.values(), key=lambda e: (-sum(e['v'].values()), e['u']))
-    sl = dk.slide(); header(dk, sl, f'Backup: UCs with {lab}, {S1} and {S2}', 'Spot colour = campaign; number in the spot = areas found; bigger spot = more areas', 4, source='Source: ICM data. Areas = clusters found by independent monitors; UCs sorted by total areas in both campaigns. – = not listed in that campaign.' + (f' Top 40 of {len(rows)} UCs shown.' if len(rows) > 40 else ''))
+    data, rows = pcr3.icm_rows_blocked('ALL', camps, key)
+    ttl_ = f'Backup: UCs with {lab}, {S1} and {S2}'
+    sl = dk.slide(); header(dk, sl, ttl_, 'Spot colour = campaign; number in the spot = areas found; bigger spot = more areas. UCs are grouped by district', 4, source='Source: ICM data. Areas = clusters found by independent monitors; most areas first within each district. – = not listed in that campaign.')
     if not rows:
         callout(sl, 0.6, 1.5, 12.1, 1.0, [[(f'No {lab} were recorded in the two campaigns.', {'size': 14})]], 'ICM', 'pass'); continue
     fn, ratio = pcr3.icm_map('ALL', camps, kind, data)
-    mw = min(6.3, 4.85 * ratio); mh = mw / ratio
+    mw = min(5.3, 4.85 * ratio); mh = mw / ratio
     sl.shapes.add_picture(fn, Inches(0.45), Inches(1.3), Inches(mw), Inches(mh))
     lx = 0.5; ly = 1.3 + mh + 0.08
     for ci, c in enumerate(camps):
-        rect(sl, lx, ly + 0.04, 0.16, 0.16, pcr3.CCOL[ci][1:], shape=MSO_SHAPE.OVAL)
+        rect(sl, lx, ly + 0.04, 0.16, 0.16, pcr3.ICOL[ci][1:], shape=MSO_SHAPE.OVAL)
         text(sl, lx + 0.22, ly - 0.01, 1.4, 0.3, c.replace(' 2026', ''), 10.5, False, 'muted'); lx += 1.45
     x0 = 0.45 + mw + 0.3; w = 12.9 - x0
-    text(sl, x0, 1.25, w, 0.3, f'{len(rows)} UCs: ' + ', '.join(f'{c.replace(" 2026", "")} {sum(x[key] for x in data[c])} areas in {len(data[c])} UCs' for c in camps), 11.5, True, 'teal')
-    cols = ['Union council', 'District'] + [c.replace(' 2026', '') for c in camps]
-    def cells(e): return [e['u'].title(), N[D.index(e['d'])]] + [((str(e['v'][c]), {'bold': True}) if c in e['v'] else '–') for c in camps]
-    shown = rows[:40]; half = math.ceil(len(shown) / 2) if len(shown) > 16 else len(shown)
-    parts = [shown[:half], shown[half:]] if len(shown) > 16 else [shown]
-    w2 = (w - 0.15) / len(parts); rh = min(0.27, 4.55 / (half + 1))
-    cw = [1.45, 0.8, 0.55, 0.55]; sc = w2 / sum(cw); cw = [v * sc for v in cw]
-    for j, part in enumerate(parts):
-        if part: table(sl, x0 + j * (w2 + 0.15), 1.6, w2, cols, [cells(e) for e in part], cw, row_h=rh, head_h=0.36, size=9, head_size=8.5, align=['l', 'l', 'c', 'c'], first_bold=False, zebra=False, floor=8)
+    text(sl, x0, 1.25, w, 0.45, f'{len(rows)} UCs: ' + ', '.join(f'{c.replace(" 2026", "")} {sum(x[key] for x in data[c])} areas in {len(data[c])} UCs' for c in camps), 11, True, 'teal')
+    per = 17
+    pcr3.icm_panels(sl, x0, 1.75, w, rows[:per * 2], camps, 'ALL', per, 2)
+    rest = rows[per * 2:]; n = 0
+    while rest:
+        n += 1; sl2 = dk.slide(); header(dk, sl2, ttl_ + f' (continued {n})', 'UCs grouped by district, most areas first', 4, source='Source: ICM data. – = not listed in that campaign.')
+        chunk = rest[:63]; rest = rest[63:]
+        pcr3.icm_panels(sl2, 0.45, 1.3, 12.4, chunk, camps, 'ALL', 21, 3, rh=0.235)
 
 os.makedirs(os.path.join(HERE, 'out'), exist_ok=True)
 out = os.path.join(HERE, 'out', 'Divisional_Task_Force_Meeting.pptx'); dk.save(out)
