@@ -223,12 +223,13 @@ def geo():
 def icm_rows(area, rnd):
     ic = json.load(open(os.path.join(HERE, 'icm_uc.json')))
     return [x for x in ic.get(rnd, []) if area == 'ALL' or x['d'] == area]
-def icm_map(area, rnd, kind, rows):
+CCOL = ['#2E86C1', '#17A589', '#D68910', '#8E44AD']
+def icm_map(area, camps, kind, data):
     import matplotlib; matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     from matplotlib.patches import Polygon
     from PIL import Image
-    fn = os.path.join(HERE, 'maps', f"icm_{area}_{rnd.replace(' ', '')}_{kind}.jpg")
+    fn = os.path.join(HERE, 'maps', f"icmc_{area}_{'-'.join(c.split()[0]+c.split()[1] for c in camps)}_{kind}.jpg")
     g = geo(); k = math.cos(math.radians(33.4))
     fig, ax = plt.subplots(figsize=(7.2, 5.8), dpi=150); xs = []; ys = []
     cen = {}
@@ -241,15 +242,28 @@ def icm_map(area, rnd, kind, rows):
             pts = [(x * k, y) for x, y in r]; xs += [q[0] for q in pts]; ys += [q[1] for q in pts]; allp += pts
             ax.add_patch(Polygon(pts, closed=True, fc=fill, ec='white', lw=0.7))
         cen[(dn, _norm(name))] = (sum(q[0] for q in allp) / len(allp), sum(q[1] for q in allp) / len(allp))
-    col = '#2E86C1' if kind == 'pa' else '#8E44AD'
-    for x in rows:
-        if x['pa' if kind == 'pa' else 'ma'] <= 0: continue
+    key = 'pa' if kind == 'pa' else 'ma'
+    def find(x):
         c = cen.get((x['d'], _norm(x['u'])))
-        if c is None:
-            c = next((v for kk, v in cen.items() if kk[0] == x['d'] and (_norm(x['u']) in kk[1] or kk[1] in _norm(x['u']))), None)
-        if c is None: continue
-        ax.scatter([c[0]], [c[1]], s=130 if area != 'ALL' else 70, fc=col, ec='white', lw=1.6, zorder=5)
-        if area != 'ALL': ax.text(c[0], c[1] - 0.012, x['u'].title(), ha='center', va='top', fontsize=5.5, color='#1B2B29', zorder=6, fontweight='bold')
+        if c is None: c = next((v for kk, v in cen.items() if kk[0] == x['d'] and (_norm(x['u']) in kk[1] or kk[1] in _norm(x['u']))), None)
+        return c
+    spots = {}
+    for ci, c in enumerate(camps):
+        for x in data[c]:
+            if x[key] <= 0: continue
+            cc = find(x)
+            if cc is None: continue
+            spots.setdefault((x['d'], x['u']), (cc, x['u'], []))[2].append((x[key], ci))
+    base = 170 if area != 'ALL' else 100
+    dx = (max(xs) - min(xs)) * (0.034 if area != 'ALL' else 0.026)
+    def size(v): return base * (0.8 + 0.42 * v) if v <= 5 else base * (0.8 + 0.42 * 5) * (v / 5) ** 0.9
+    for (cc, u, lst) in spots.values():
+        lst = sorted(lst, key=lambda t: t[1]); n = len(lst); top = max(t[0] for t in lst)
+        for j, (v, ci) in enumerate(lst):
+            px = cc[0] + (j - (n - 1) / 2) * dx * (1 + 0.04 * max(top - 1, 0))
+            ax.scatter([px], [cc[1]], s=size(v), fc=CCOL[ci], ec='white', lw=1.2, zorder=5)
+            ax.text(px, cc[1], str(v), ha='center', va='center', fontsize=(7.5 if area != 'ALL' else 5.5) + (1 if v > 4 else 0), color='white', fontweight='bold', zorder=21)
+        if area != 'ALL': ax.text(cc[0], cc[1] - 0.007 - 0.0017 * math.sqrt(size(top)), u.title(), ha='center', va='top', fontsize=5.5, color='#1B2B29', zorder=20, fontweight='bold')
     ax.set_xlim(min(xs) - .01, max(xs) + .01); ax.set_ylim(min(ys) - .01, max(ys) + .01); ax.set_aspect('equal'); ax.axis('off'); plt.subplots_adjust(0, 0, 1, 1)
     tmp = fn.replace('.jpg', '.png'); fig.savefig(tmp, facecolor='white'); plt.close(fig)
     im = Image.open(tmp).convert('RGB'); bb = Image.eval(im.convert('L'), lambda v: 255 - v).getbbox()
@@ -257,33 +271,45 @@ def icm_map(area, rnd, kind, rows):
     im = im.resize((900, round(im.size[1] * 900 / im.size[0]))); im.save(fn, 'JPEG', quality=60, optimize=True); os.remove(tmp)
     return fn, im.size[0] / im.size[1]
 
-def build_icm(p, tpl, area, rnd, kind, log):
-    rows = icm_rows(area, rnd); key = 'pa' if kind == 'pa' else 'ma'
+def build_icm(p, tpl, area, camps, kind, log):
+    camps = sorted(camps, key=ROUNDS.index); key = 'pa' if kind == 'pa' else 'ma'
     lab = 'poorly covered areas' if kind == 'pa' else 'missed areas'
-    rows = sorted([x for x in rows if x[key] > 0], key=lambda x: (-x[key], x['u']))
-    sl = new_slide(p, tpl, f'ICM: UCs with {lab}, {short(rnd)}')
-    tot = sum(x[key] for x in rows)
+    data = {c: [x for x in icm_rows(area, c) if x[key] > 0] for c in camps}
+    title = f'ICM: UCs with {lab}, ' + ' vs '.join(short(c) for c in camps)
+    sl = new_slide(p, tpl, title)
+    ucs = {}
+    for c in camps:
+        for x in data[c]:
+            e = ucs.setdefault((x['d'], x['u']), {'d': x['d'], 't': x['t'], 'u': x['u'], 'v': {}}); e['v'][c] = x[key]
+    rows = sorted(ucs.values(), key=lambda e: (-sum(e['v'].values()), e['u']))
     if not rows:
-        callout(sl, 0.6, 1.5, 12.1, 1.0, [[(f'The ICM monitors recorded no {lab} in {"Kohat Division" if area == "ALL" else area.title()} in {short(rnd)}.', {'size': 14})]], 'ICM', 'pass'); return sl
-    fn, ratio = icm_map(area, rnd, kind, rows)
-    mw = min(6.3, 5.0 * ratio); mh = mw / ratio
+        callout(sl, 0.6, 1.5, 12.1, 1.0, [[(f'The ICM monitors recorded no {lab} in {"Kohat Division" if area == "ALL" else area.title()} in the compared campaigns.', {'size': 14})]], 'ICM', 'pass'); return sl
+    fn, ratio = icm_map(area, camps, kind, data)
+    mw = min(6.3, 4.85 * ratio); mh = mw / ratio
     sl.shapes.add_picture(fn, Inches(0.45), Inches(1.25), Inches(mw), Inches(mh))
-    rect(sl, 0.5, 1.25 + mh + 0.1, 0.16, 0.16, '2E86C1' if kind == 'pa' else '8E44AD', shape=MSO_SHAPE.OVAL)
-    text(sl, 0.75, 1.25 + mh + 0.05, mw, 0.3, f'UC with {lab}', 10.5, False, 'muted')
+    lx = 0.5; ly = 1.25 + mh + 0.1
+    for ci, c in enumerate(camps):
+        rect(sl, lx, ly + 0.04, 0.16, 0.16, CCOL[ci][1:], shape=MSO_SHAPE.OVAL)
+        text(sl, lx + 0.22, ly - 0.01, 1.4, 0.3, short(c), 10.5, False, 'muted'); lx += 1.45
+    text(sl, 0.5, ly + 0.28, mw, 0.3, 'Number in the spot = areas found; bigger spot = more areas', 10, False, 'muted', italic=True)
     x0 = 0.45 + mw + 0.3; w = 12.9 - x0
-    text(sl, x0, 1.2, w, 0.3, f'{len(rows)} UCs with {lab} ({tot} areas)', 13, True, 'teal')
-    big = len(rows) > 17
-    cols = ['Union council', 'District' if area == 'ALL' else 'Tehsil', 'Areas']
-    def cells(x): return [x['u'].title(), (x['d'] if area == 'ALL' else x['t']).title(), (str(x[key]), {'bold': True})]
-    shown = rows[:40]
+    tots = {c: sum(x[key] for x in data[c]) for c in camps}
+    text(sl, x0, 1.2, w, 0.3, f'{len(rows)} UCs with {lab}: ' + ', '.join(f'{short(c)} {len(data[c])} UCs / {tots[c]} areas' for c in camps), 11.5, True, 'teal')
+    k = len(camps)
+    cols = ['Union council', 'District' if area == 'ALL' else 'Tehsil'] + [short(c) for c in camps]
+    def cells(e): return [e['u'].title(), (e['d'] if area == 'ALL' else e['t']).title()] + [((str(e['v'][c]), {'bold': True}) if c in e['v'] else '–') for c in camps]
+    shown = rows[:40]; big = len(shown) > 17
     if not big:
-        table(sl, x0, 1.58, w, cols, [cells(x) for x in shown], [2.2, 1.6, 0.8], row_h=0.3, head_h=0.38, size=11, head_size=10, align=['l', 'l', 'c'], first_bold=False, floor=9)
+        cw = [1.9, 1.2] + [max(0.55, (w - 3.1) / k)] * k
+        sc = w / sum(cw); cw = [x * sc for x in cw]
+        table(sl, x0, 1.58, w, cols, [cells(e) for e in shown], cw, row_h=0.3, head_h=0.38, size=11, head_size=10, align=['l', 'l'] + ['c'] * k, first_bold=False, floor=9)
     else:
         half = math.ceil(len(shown) / 2); w2 = (w - 0.15) / 2
         rh = min(0.28, 5.2 / (half + 1))
+        cw = [1.25, 0.9] + [0.5] * k; sc = w2 / sum(cw); cw = [x * sc for x in cw]
         for j, part in enumerate((shown[:half], shown[half:])):
-            if part: table(sl, x0 + j * (w2 + 0.15), 1.58, w2, cols, [cells(x) for x in part], [1.3, 0.95, 0.55], row_h=rh, head_h=0.34, size=9, head_size=9, align=['l', 'l', 'c'], first_bold=False, floor=8)
-    note = f'Source: ICM data, {short(rnd)}. Areas = clusters found by monitors; sorted by the number of areas.' + (f' Top 40 of {len(rows)} UCs shown.' if len(rows) > 40 else '')
+            if part: table(sl, x0 + j * (w2 + 0.15), 1.58, w2, cols, [cells(e) for e in part], cw, row_h=rh, head_h=0.34, size=9, head_size=8.5, align=['l', 'l'] + ['c'] * k, first_bold=False, floor=8)
+    note = 'Source: ICM data. Areas = clusters found by monitors; sorted by total areas across the compared campaigns. – = not listed in that campaign.' + (f' Top 40 of {len(rows)} UCs shown.' if len(rows) > 40 else '')
     text(sl, 0.45, 6.75, 12.4, 0.3, note, 10, False, 'muted', italic=True)
     return sl
 
@@ -345,3 +371,43 @@ def build_lqas(p, tpl, area, camps, log):
         if len(bad) > cap: text(sl, 6.95, 6.62, 5.95, 0.25, f'{len(bad) - cap} more UCs did not pass in the earlier campaigns.', 9.5, False, 'muted', italic=True)
     text(sl, 0.45, 6.75, 12.4, 0.3, 'LQAS: one lot per sampled UC (pass, intermediate, fail). Benchmark: every lot passes. Reasons are the missed children found unvaccinated in the lots. – = no lots sampled.', 10, False, 'muted', italic=True)
     return sl
+
+# ---------------------------------------------------------------- MPQA: failed UCs added to the intermediate-UC slide
+def merge_mpqa(inter, fail):
+    import copy as _c
+    tb = next((sh for sh in inter.shapes if sh.has_table), None); tf = next((sh for sh in fail.shapes if sh.has_table), None)
+    if tb is None or tf is None: return
+    rows_f = list(tf.table._tbl.tr_lst)[1:]
+    if not rows_f: return
+    tbl = tb.table._tbl
+    for tr in rows_f: tbl.append(_c.deepcopy(tr))
+    n = len(tbl.tr_lst) - 1
+    top = inch(tb.top); head = 0.6
+    rh = min(0.55, (6.0 - top - head) / n)
+    trs = list(tbl.tr_lst); trs[0].set('h', str(int(Inches(head))))
+    for tr in trs[1:]: tr.set('h', str(int(Inches(rh))))
+    tb.height = Inches(head + rh * n)
+    if rh < 0.5:
+        fs = 9 if rh >= 0.36 else 8
+        for r in tb.table.rows:
+            for c in r.cells:
+                for pa in c.text_frame.paragraphs:
+                    for ru in pa.runs: ru.font.size = Pt(fs)
+    # summary text boxes below the table
+    ft = [sh for sh in fail.shapes if sh.has_text_frame and sh.text_frame.text.startswith(('1 of', '2 of', '3 of', '4 of', '5 of', '6 of', '7 of', '8 of', '9 of')) and 'assessed' in sh.text_frame.text]
+    it = [sh for sh in inter.shapes if sh.has_text_frame and 'assessed UCs' in sh.text_frame.text]
+    if it:
+        s0 = it[0]
+        if ft:
+            p0 = s0.text_frame.paragraphs[0]; r0 = p0.runs[0]
+            np_ = _c.deepcopy(p0._p); s0.text_frame._txBody.append(np_)
+            from pptx.text.text import _Paragraph
+            pp = _Paragraph(np_, s0.text_frame)
+            pp.runs[0].text = 'Failed: ' + ft[0].text_frame.text
+            for x in pp.runs[1:]: x.text = ''
+        s0.top = Inches(inch(tb.top) + head + rh * n + 0.05); s0.height = Inches(0.55)
+        for sh in inter.shapes:
+            if sh.has_text_frame and sh.text_frame.text.startswith('Score colours'): sh.top = Inches(6.8)
+    for sh in inter.shapes:
+        if sh.has_text_frame and sh.top < Inches(0.95) and sh.width > Inches(5) and 'NEEDING' in sh.text_frame.text:
+            settext(sh, sh.text_frame.text.replace('UCs NEEDING IMPROVEMENT (MPQA 70–89%)', 'UCs needing improvement (MPQA 70–89%) and failed (below 70%)'))

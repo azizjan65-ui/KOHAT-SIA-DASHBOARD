@@ -74,6 +74,9 @@ def restructure(path, log):
     latest = max(camps, key=pcr3.ROUNDS.index) if camps else None
     ls = pcr3.short(latest) if latest else ''
     mp_int = [x for x in mp_lists if re.search(r'NEEDING.*' + re.escape(ls) + r'\b', ttl(x)) and pcr3.tables(x)] if ls else []
+    mp_f = [x for x in mp_lists if re.search(r'FAILED.*' + re.escape(ls) + r'\b', ttl(x)) and pcr3.tables(x)] if ls else []
+    if mp_int and mp_f: pcr3.merge_mpqa(mp_int[0], mp_f[0])
+    elif mp_f and not mp_int: mp_int = mp_f
     # ---- readiness issues (merged into one backup slide when they fit)
     mrg = None
     # ---- MPQA: two slides (result by tehsil; main issues), UC lists to backup
@@ -110,8 +113,8 @@ def restructure(path, log):
         yb = max(bots) + 0.05
         if h_avg: place(hB, h_avg[0], 0.45, yb, 6.2, 6.95 - yb)
         if h_key: place(hB, h_key[0], 6.85, yb, 6.05, 6.95 - yb)
-    icm_p = pcr3.build_icm(p, icm_main[0], area, latest, 'pa', log) if (icm_main and latest) else None
-    icm_m = pcr3.build_icm(p, icm_main[0], area, latest, 'ma', log) if (icm_main and latest) else None
+    icm_p = pcr3.build_icm(p, icm_main[0], area, camps, 'pa', log) if (icm_main and camps) else None
+    icm_m = pcr3.build_icm(p, icm_main[0], area, camps, 'ma', log) if (icm_main and camps) else None
     # ---- final order
     cons = {id(x) for x in removed}
     order = [cover, contents]
