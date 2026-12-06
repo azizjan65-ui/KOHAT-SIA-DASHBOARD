@@ -307,13 +307,13 @@ callout(sl, 7.0, 4.7, 5.85, 1.9, [[(f'Division NPAFP rate {dv[3]} and stool adeq
 
 # ------------------------------------------------------------------ 13 ES map
 es = d['sv']['sv-es'][1]['t'][1:]
-sl = dk.slide(); header(dk, sl, 'Environmental surveillance: sites and catchments', 'Four sewage collection sites and their catchment union councils', 6, source=f'Source: National ES results file (data to {G["asof"][:0]}Sep 2026); site list reviewed June 2026. Red catchment UCs are the drainage areas of each site.')
+sl = dk.slide(); header(dk, sl, 'Environmental surveillance: sites and catchments', 'Four sewage collection sites and their catchment union councils', 6, source=f'Source: National ES results file (data to 4 Dec 2026, last result 11 Nov); site list reviewed June 2026. Red catchment UCs are the drainage areas of each site.')
 ih = 4.55; iw = ih * 1392 / 738
 sl.shapes.add_picture(os.path.join(HERE, 'maps', 'es_map.jpg'), Inches(0.5), Inches(1.28), Inches(iw), Inches(ih))
 x0 = 0.5 + iw + 0.2
 y26 = [r for r in es if r[2].startswith('2026')]; wp26 = sum(int(r[8]) for r in y26); n26 = sum(int(r[3]) for r in y26)
 kpi(sl, x0, 1.28, W - x0 - 0.48, 1.05, '4', 'ES sites', 'Hangu, Karak, Kohat, Kurram')
-kpi(sl, x0, 2.43, W - x0 - 0.48, 1.05, str(n26), 'Samples in 2026', 'data to September')
+kpi(sl, x0, 2.43, W - x0 - 0.48, 1.05, str(n26), 'Samples in 2026', 'data to November')
 kpi(sl, x0, 3.58, W - x0 - 0.48, 1.25, str(wp26), 'WPV1-positive in 2026', (lambda mm: ('Faqirabad (Kohat), ' + mm) if wp26 else 'none')(', '.join(m for m, v in zip(['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], [r for r in d['sv']['sv-es'][2]['t'] if r[0] == 'Faqirabad - 2026'][0][1:]) if 'WPV1' in v)), tone='fail' if wp26 else 'pass')
 wpa = {}
 for r in es: wpa[r[0]] = wpa.get(r[0], 0) + int(r[8])
