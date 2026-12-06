@@ -100,46 +100,35 @@ def build(DIST):
     else:
         callout(sl, x0, 1.3, W - x0 - 0.48, 1.3, [[(f'No confirmed or polio-compatible case has been reported from {NAME} since 2019. Surveillance and campaign quality must keep it that way.', {'size': 13})]], 'No polio case', 'pass')
 
-    # ================================================================ 3 operational profile
+    # ================================================================ 3 operational profile (one slide: NEAP profile + workforce)
     def pagg(rows, t):
         z = sel(rows, t); return {'n': len(z), 'hh': sum(x['hh'] for x in z), 'aic': sum(x['aic'] for x in z), 'mob': sum(x['mob'] for x in z), 'fix': sum(x['fix'] for x in z), 'tr': sum(x['tr'] for x in z)}
     P = {t: pagg(prof, t) for t in COLS}; PP = {t: pagg(profp, t) for t in COLS}; pt = P['DIST']; pp = PP['DIST']
-    sl = dk.slide(); header(dk, sl, f'Operational profile: {CAMP}', f'Target children, area in-charges and teams in {NAME}, by tehsil', 3, source=f'Source: NEAP, {CAMP}. Change is against {PREV}. Children are under 5 years.')
+    sl = dk.slide(); header(dk, sl, f'Operational profile: {CAMP}', f'{NAME}: {nf(pt["mob"])} mobile teams for {nf(pt["hh"])} children, about {pt["hh"] / pt["mob"]:.0f} per team; change against {PREV.replace(" 2026", "")}: target {pt["hh"] - pp["hh"]:+,}, AICs {pt["aic"] - pp["aic"]:+}, mobile teams {pt["mob"] - pp["mob"]:+}', 3, source=f'Source: NEAP, {CAMP}, and the divisional operational profile (district polio offices). Children are under 5 years. L&C Kurram = Lower and Central Kurram. Blank or – = not reported.')
     ks = [(nf(pt['hh']), 'Target children', 'under 5 years'), (nf(pt['n']), 'Union councils', f'{NT} tehsil' + ('s' if NT > 1 else '')), (nf(pt['aic']), 'Area in-charges', 'AICs'), (nf(pt['mob']), 'Mobile teams', ''), (nf(pt['fix']), 'Fixed teams', ''), (nf(pt['tr']), 'Transit teams', '')]
-    for i, (v, l, s) in enumerate(ks): kpi(sl, 0.5 + i * 2.08, 1.28, 1.95, 1.3, v, l, s)
+    for i, (v, l, s) in enumerate(ks): kpi(sl, 0.5 + i * 2.08, 1.2, 1.95, 1.1, v, l, s)
     rws = []
     for t, cn in zip(COLS, CN):
         p = P[t]; q = PP[t]; r_ = [cn, nf(p['n']), nf(p['hh']), f"{p['hh'] - q['hh']:+,}", nf(p['aic']), nf(p['mob']), nf(p['fix']), nf(p['tr']), f"{p['hh'] / p['mob']:.0f}" if p['mob'] else '–']
         rws.append([(x, TOT) for x in r_] if t == 'DIST' else r_)
-    table(sl, 0.5, 2.75, 8.1, ['Tehsil', 'UCs', 'Target children', f'Change vs {PREV.replace(" 2026", "")}', 'AICs', 'Mobile teams', 'Fixed teams', 'Transit teams', 'Children per mobile team'], rws, [1.5, 0.55, 1.05, 1.0, 0.6, 0.8, 0.75, 0.8, 1.05], row_h=0.4, head_h=0.65, size=11.5, head_size=9.5, zebra=False)
-    card(sl, 8.8, 2.75, 4.05, 3.0); card_title(sl, 8.8, 2.75, 4.05, 'Mobile teams by tehsil')
-    bar_chart(sl, 8.85, 3.2, 3.95, 2.5, TN, [('Mobile teams', [P[t]['mob'] for t in TEH])], [C['teal2']], kind='bar', fmt='#,##0', legend=False, lsize=11, gap=40, font=11, vmin=0)
-    callout(sl, 0.5, 5.9, 12.35, 0.7, [[(f'{nf(pt["mob"])} mobile teams reach {nf(pt["hh"])} children in {NAME}, about {pt["hh"] / pt["mob"]:.0f} children per team. Against {PREV.replace(" 2026", "")}: target {pt["hh"] - pp["hh"]:+,}, AICs {pt["aic"] - pp["aic"]:+}, mobile teams {pt["mob"] - pp["mob"]:+}, transit teams {pt["tr"] - pp["tr"]:+}.', {'size': 12.5})]], 'Key message')
-
-    # ================================================================ 3b workforce
+    table(sl, 0.5, 2.45, 8.1, ['Tehsil', 'UCs', 'Target children', f'Change vs {PREV.replace(" 2026", "")}', 'AICs', 'Mobile teams', 'Fixed teams', 'Transit teams', 'Children per mobile team'], rws, [1.5, 0.55, 1.05, 1.0, 0.6, 0.8, 0.75, 0.8, 1.05], row_h=0.34, head_h=0.6, size=11, head_size=9.5, zebra=False)
+    card(sl, 8.8, 2.45, 4.05, 2.35); card_title(sl, 8.8, 2.45, 4.05, 'Mobile teams by tehsil')
+    bar_chart(sl, 8.85, 2.85, 3.95, 1.92, TN, [('Mobile teams', [P[t]['mob'] for t in TEH])], [C['teal2']], kind='bar', fmt='#,##0', legend=False, lsize=10, gap=40, font=10, vmin=0)
+    # workforce (district columns of the divisional profile), one row per column
     cols = PD['cols']; ci = [i for i, c in enumerate(cols) if c.startswith(NAME) or (DIST == 'KURRAM' and 'Kurram' in c and c != 'Division')]
-    want = ['EPI Tech and LHWs', 'SUPERVISORY & TECHNICAL STAFF']; on = False; rws = []
-    for r in PD['rows']:
-        if 'h' in r:
-            on = r['h'] in want
-            if on: rws.append([(r['h'].upper(), {'fill': C['mint'], 'color': 'teal', 'bold': True, 'size': 10})] + [('', {'fill': C['mint']})] * len(ci))
-            continue
-        if not on: continue
-        rws.append([(r['k'].replace('EPI Teach', 'EPI Techs').strip(), {'bold': False})] + [(r['v'][i] or '–', {'bold': False}) for i in ci])
-    sl = dk.slide(); header(dk, sl, 'Operational profile: EPI technicians, LHWs and supervisory staff', f'Health workforce supporting {CAMP} in {NAME}', 3, source='Source: Divisional operational profile (district polio offices). L&C Kurram = Lower and Central Kurram. Blank or – = not reported.')
-    table(sl, 0.5, 1.28, 8.6, ['Indicator'] + [cols[i] for i in ci], rws, [3.6] + [1.6] * len(ci), row_h=0.285, head_h=0.4, size=10, head_size=10, align=['l'] + ['c'] * len(ci), zebra=False, first_bold=False)
     gv = lambda k: next((x for x in PD['rows'] if x.get('k') == k), None)
     nn = lambda v: float(str(v).replace(',', '')) if v and str(v).replace(',', '').replace('.', '').isdigit() else None
-    lw, iv_, ne = gv('# LHWs in District'), gv('# LHWs Involved in SIAs'), gv('# UCs without EPI Center')
-    msg = []
-    try:
-        a = sum(nn(lw['v'][i]) or 0 for i in ci); b = sum(nn(iv_['v'][i]) or 0 for i in ci)
-        if a: msg.append([(f'{a:,.0f} LHWs work in {NAME} and {b:,.0f} ({b / a * 100:.0f}%) are involved in SIAs.', {'size': 12})])
-        e = sum(nn(ne['v'][i]) or 0 for i in ci); msg.append([(f'{e:.0f} UCs in {NAME} have no EPI centre.', {'size': 12})])
-    except Exception: pass
-    vac = [f"{x['k'].strip()}" for x in PD['rows'] if x.get('k') in ('DPO (District Polio Officer)', 'DSC', 'NSTOP Officer') for i in ci if x['v'][i] in ('–', '')]
-    if vac: msg.append([('Vacant posts: ' + ', '.join(vac) + '.', {'size': 12})])
-    callout(sl, 9.3, 1.28, 3.55, 4.0, msg or [[('See the table for the workforce reported by the district polio office.', {'size': 12})]], 'What needs attention', 'gold', size=12)
+    WK = [('# LHWs in District', 'LHWs in district'), ('# LHWs Involved in SIAs', 'LHWs in SIAs'), ('# EPI Centers', 'EPI centres'), ('# of EPI Techs', 'EPI techs'), ('# UCs without EPI Center', 'UCs without EPI centre'), ('DPO (District Polio Officer)', 'DPO'), ('DSC', 'DSC'), ('NSTOP Officer', 'NSTOP officer'), ('# of UCPOs', 'UCPOs'), ('# of TPOs (Tehsil Polio Officers)', 'TPOs'), ('# of UCSPs', 'UCSPs'), ('# of DCF', 'DCF')]
+    labs = {x.get('k', '').strip().replace('EPI Teach', 'EPI Techs'): x for x in PD['rows'] if 'k' in x}
+    rows_w = [(l, labs.get(k.replace('EPI Techs', 'EPI Teach')) or labs.get(k)) for k, l in WK]
+    text(sl, 0.5, 4.95, 12, 0.3, 'Health workforce supporting the campaign', 13, True, 'teal')
+    hdrw = ['Area'] + [l for l, r in rows_w] + ['LHWs in SIAs %']; bodyw = []
+    for i in ci:
+        row = [cols[i] if len(ci) > 1 else NAME]
+        for l, r in rows_w: row.append((r['v'][i] if r and r['v'][i] else '–'))
+        a, b = (nn(rows_w[0][1]['v'][i]) if rows_w[0][1] else None), (nn(rows_w[1][1]['v'][i]) if rows_w[1][1] else None)
+        row.append((pc(b / a), tone(b / a, .9, .75)) if a and b is not None else '–'); bodyw.append(row)
+    table(sl, 0.5, 5.28, 12.35, hdrw, bodyw, [1.2] + [0.85] * len(rows_w) + [0.95], row_h=0.36, head_h=0.62, size=10.5, head_size=9, zebra=False, floor=9)
 
     # ================================================================ 4 last two campaigns: grid helper
     def tgrid(sl, y, spec, row_h=0.34, size=10):
