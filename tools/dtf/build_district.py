@@ -122,12 +122,12 @@ def build(DIST):
     for r in PD['rows']:
         if 'h' in r:
             on = r['h'] in want
-            if on: rws.append([(r['h'].upper(), {'fill': C['mint'], 'color': 'teal', 'bold': True, 'size': 10})] + [('', {'fill': C['mint']})] * (len(ci) + 1))
+            if on: rws.append([(r['h'].upper(), {'fill': C['mint'], 'color': 'teal', 'bold': True, 'size': 10})] + [('', {'fill': C['mint']})] * len(ci))
             continue
         if not on: continue
-        rws.append([(r['k'].replace('EPI Teach', 'EPI Techs').strip(), {'bold': False})] + [(r['v'][i] or '–', {'bold': False}) for i in ci] + [(r['v'][-1] or '–', {'bold': True})])
-    sl = dk.slide(); header(dk, sl, 'Operational profile: EPI technicians, LHWs and supervisory staff', f'Health workforce supporting {CAMP} in {NAME}, with the Division total for comparison', 3, source='Source: Divisional operational profile (district polio offices). L&C Kurram = Lower and Central Kurram. Blank or – = not reported.')
-    table(sl, 0.5, 1.28, 8.6, ['Indicator'] + [cols[i] for i in ci] + ['Division'], rws, [3.6] + [1.2] * (len(ci) + 1), row_h=0.285, head_h=0.4, size=10, head_size=10, align=['l'] + ['c'] * (len(ci) + 1), zebra=False, first_bold=False)
+        rws.append([(r['k'].replace('EPI Teach', 'EPI Techs').strip(), {'bold': False})] + [(r['v'][i] or '–', {'bold': False}) for i in ci])
+    sl = dk.slide(); header(dk, sl, 'Operational profile: EPI technicians, LHWs and supervisory staff', f'Health workforce supporting {CAMP} in {NAME}', 3, source='Source: Divisional operational profile (district polio offices). L&C Kurram = Lower and Central Kurram. Blank or – = not reported.')
+    table(sl, 0.5, 1.28, 8.6, ['Indicator'] + [cols[i] for i in ci], rws, [3.6] + [1.6] * len(ci), row_h=0.285, head_h=0.4, size=10, head_size=10, align=['l'] + ['c'] * len(ci), zebra=False, first_bold=False)
     gv = lambda k: next((x for x in PD['rows'] if x.get('k') == k), None)
     nn = lambda v: float(str(v).replace(',', '')) if v and str(v).replace(',', '').replace('.', '').isdigit() else None
     lw, iv_, ne = gv('# LHWs in District'), gv('# LHWs Involved in SIAs'), gv('# UCs without EPI Center')
