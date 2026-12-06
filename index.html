@@ -363,7 +363,7 @@ items.forEach((it,i)=>{const cx=L+gw*i+gw/2;[["a","var(--prev)",-1],["b","var(--
 s+=`<rect x="${x}" y="${yy}" width="${bw}" height="${Math.max(1,y(mn)-yy)}" rx="3" fill="${c}" data-tip="${esc(it.label)}|${k==="a"?esc(o.prevName||"Previous round"):"SNID Sep 2026"}: ${(v*100).toFixed(1)}%"/><text class="vl" x="${x+bw/2}" y="${yy-4}" text-anchor="middle">${(v*100).toFixed(1)}</text>`});
 s+=`<text x="${cx}" y="${H-B+16}" text-anchor="middle" style="fill:var(--ink2)">${esc(it.label.length>14?it.label.slice(0,13)+"…":it.label)}</text>`});return s+"</svg>"}
 const legendR=(a)=>`<div class="legend-r"><span><i class="sw" style="background:var(--prev)"></i>${a||"Previous round (SNID May 2026; Orakzai NID Apr 2026)"}</span><span><i class="sw" style="background:var(--latest)"></i>SNID Sep 2026</span></div>`;
-function stack(items,parts){let s='<div class="stack">';items.forEach(it=>{if(it.head){s+=`<div class="st">${esc(it.head)}</div>`;return}const tot=it.v.reduce((a,b)=>a+b,0);s+=`<div>${esc(it.label)}<div style="font-size:11px;color:var(--muted)">${tot} UCs</div></div><div class="bar" style="background:${tot?"transparent":"var(--nodata)"}">`;it.v.forEach((v,i)=>{if(v>0)s+=`<span style="flex:${v};background:${parts[i][1]}" data-tip="${esc(it.label)}|${parts[i][0]}: ${v} of ${tot}">${v}</span>`});s+="</div>"});return s+"</div>"}
+function stack(items,parts,unit){let s='<div class="stack">';items.forEach(it=>{if(it.head){s+=`<div class="st">${esc(it.head)}</div>`;return}const tot=it.v.reduce((a,b)=>a+b,0);s+=`<div>${esc(it.label)}<div style="font-size:11px;color:var(--muted)">${tot} ${unit||"UCs"}</div></div><div class="bar" style="background:${tot?"transparent":"var(--nodata)"}">`;it.v.forEach((v,i)=>{if(v>0)s+=`<span style="flex:${v};background:${parts[i][1]}" data-tip="${esc(it.label)}|${parts[i][0]}: ${v} of ${tot}">${v}</span>`});s+="</div>"});return s+"</div>"}
 const legendS=p=>`<div class="legend-r" style="margin-top:10px">${p.map(x=>`<span><i class="sw" style="background:${x[1]}"></i>${x[0]}</span>`).join("")}</div>`;
 /* tables */
 function table(id,cols,rows,o){o=o||{};const st=SORT[id]||(SORT[id]=o.sort?{k:o.sort,d:o.dir||1}:null);let r=rows.slice();if(st){const c=cols.find(c=>c.k===st.k);if(c)r.sort((a,b)=>{const x=c.v?c.v(a):a[c.k],y=c.v?c.v(b):b[c.k];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (typeof x==="string"?x.localeCompare(y):x-y)*st.d})}
@@ -1289,59 +1289,90 @@ else h+=cmp?mpqaCompare(on,dsel,dn):mpqaSingle(q,dsel);
 return h}
 
 const AICG=[["Training materials",["Training venue","Agenda","Resource material","Blank forms","Tally sheets","Vaccine vials","Route map","Finger marker","Chalk or board marker","Other training items"]],["Session conduct",["Participants introduced","Briefing on polio status","Participants answer questions","Local language","Local language guidelines"]],["Micro plan",["Micro plan observed","Micro plan briefed","New areas added to micro plan","Desk to field micro plan check"]],["Follow-up",["Follow-up observed","Follow-up agenda","Practical follow-up"]],["Social mobilization",["Social mobilization plan observed","Social mobilization plan reviewed","Social mobilization mapping","Social mobilization plan updated"]]];
-const AICMAP={"Agenda":"Agenda available"};
+const AICMAP={"Agenda":"Agenda available"};const pf=v=>Math.round(v*100)+"%";
+const BANDP=[["90% or more","var(--pass)"],["60% to below 90%","var(--watch)"],["Below 60%","var(--fail)"]],cbOf=p=>p==null?-1:p>=90?0:p>=60?1:2,cbCl=p=>p==null?"":p>=90?"pass":p>=60?"watch":"fail";
+const DURP=[["Under 3 hours","var(--fail)"],["3 to 4 hours","var(--pass)"],["Above 4 hours","var(--watch)"]];
+const note=t=>`<p class="svs" style="margin:6px 0 0;color:var(--muted);font-size:12.5px">${t}</p>`;
+const det=(t,b)=>`<details class="more" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;color:var(--accent)">${t}</summary><div style="margin-top:8px">${b}</div></details>`;
+const pctRows=(a,bm)=>a.filter(x=>x.v!=null).map(x=>({name:x.name,v:Math.round(x.v*10)/10,bad:x.v<bm,good:x.v>=bm}));
+/* composition view: shared by AIC training and team composition */
+function compView(title,intro,metrics,rr){const dsel=FL.d!=="ALL",gk=u=>dsel?u.t:u.d,gn=k=>dsel?tc(k):title_(k);
+const G=metrics.map(m=>({m,D:rr.map(r=>m.get(r))}));if(!G.some(g=>g.D.some(a=>a.length)))return"";
+const keys=[...new Set(G.flatMap(g=>g.D.flatMap(a=>a.map(gk))))].sort((a,b)=>dsel?(a<b?-1:1):DISTS.indexOf(a)-DISTS.indexOf(b)),totN=dsel&&FL.t==="ALL"?title_(FL.d):"Division";
+const ag=(rows,k)=>{const z=rows.filter(u=>k==null||gk(u)===k);let n=0,c=0;z.forEach(u=>{n+=u.n;c+=u.c});return{n,c,p:n?c/n*100:null,z}};
+const sh=r=>SIASH[r].trim(),multi=rr.length>1;
+let h=`<div class="sec-h" style="margin-top:22px"><h2>${title}</h2><p>${intro}</p></div>`;
+/* at a glance */
+const rows=keys.map(k=>({name:gn(k),k})).concat([{name:totN+" total",k:null,_tot:1}]);
+const cols=[{k:"name",h:dsel?"Tehsil":"District",l:1,v:r=>r.name}];
+G.forEach((g,mi)=>rr.forEach((r,ri)=>{cols.push({k:"m"+mi+"_"+ri,h:g.m.short+(multi?"<br>"+sh(r):""),f:x=>{const a=ag(g.D[ri],x.k);return a.p==null?"–":a.p.toFixed(1)+"%"},c:x=>cbCl(ag(g.D[ri],x.k).p),v:x=>{const p=ag(g.D[ri],x.k).p;return p==null?-1:p}})}));
+h+=card("At a glance","Share of "+metrics.map(m=>m.short.toLowerCase()).join(", ")+" by "+(dsel?"tehsil":"district")+". Green is 90% or more, amber 60 to below 90%, red below 60%.",`<div class="tw">${table("cv_"+title.replace(/\W/g,""),cols,rows,{nosort:1})}</div>`);
+/* graphs per metric */
+G.forEach(g=>{const m=g.m,cats=keys.map(k=>({name:gn(k),k})).concat([{name:totN,k:null}]);
+ let left;
+ if(!multi){left=card(m.name+", % by "+(dsel?"tehsil":"district"),"Share for "+sh(rr[0])+". Green bars are 90% or more, red bars below 60%.",hbars(cats.map(c=>{const p=ag(g.D[0],c.k).p;return{name:c.name,v:p==null?0:Math.round(p*10)/10,bad:p!=null&&p<60,good:p!=null&&p>=90,none:0}}),"%",100))}
+ else{left=card(m.name+", % by "+(dsel?"tehsil":"district"),"Compared across the selected campaigns.",groupChart(cats,rr,(r,c)=>{const p=ag(g.D[rr.indexOf(r)],c.k).p;return p==null?0:p/100},pf,1)+campLg(rr))}
+ const items=[];rr.forEach((r,ri)=>{if(multi)items.push({head:sh(r)});cats.slice(0,-1).forEach(c=>{const z=g.D[ri].filter(u=>gk(u)===c.k&&u.n>0),b=[0,0,0];z.forEach(u=>b[cbOf(u.c/u.n*100)]++);items.push({label:c.name,v:b})})});
+ const right=card("UCs by band","Number of UCs where the share is in each band.",stack(items,BANDP,"UCs")+legendS(BANDP));
+ h+=`<div class="g-vis g2">${left}${right}</div>`;
+ const L=rr.length-1,low=g.D[L].filter(u=>u.n>0&&u.c/u.n*100<60).sort((a,b)=>a.c/a.n-b.c/b.n);
+ if(low.length)h+=det("UCs below 60%, "+m.name+" ("+low.length+")",`<div class="tw">${table("cl_"+m.id,[{k:"u",h:"UC",l:1,f:x=>esc(tc(x.u)),v:x=>x.u},{k:"t",h:"Tehsil",l:1,f:x=>tc(x.t),v:x=>x.t},{k:"n",h:"Total",f:x=>nf(x.n),v:x=>x.n},{k:"c",h:m.short,f:x=>nf(x.c),v:x=>x.c},{k:"p",h:"%",f:x=>(x.c/x.n*100).toFixed(1)+"%",c:x=>cbCl(x.c/x.n*100),v:x=>x.c/x.n}],low,{sort:"p",dir:1,limit:15})}</div>`)});
+return h}
+const title_=d=>title(d);
+function aicComp(q,cmp,on){const ok=r=>DATA.aicc.some(x=>x.r===r),rr=cmp?on.filter(ok).slice(-2):(ok(q)?[q]:[]);if(!rr.length)return"";
+const get=f=>r=>DATA.aicc.filter(x=>x.r===r&&(FL.d==="ALL"?DISTS.includes(x.d):x.d===FL.d)&&(FL.t==="ALL"||x.t===FL.t.toUpperCase())).map(x=>({k:x.k,d:x.d,t:x.t,u:x.u,n:x.n,c:x[f]}));
+return compView("AIC composition","Government accountable and female AICs, from the NEAP data.",[{id:"gov",name:"Government accountable AICs",short:"Govt accountable",get:get("g")},{id:"fem",name:"Female AICs",short:"Female",get:get("f")}],rr)}
+function teamComp(q,cmp,on){const ok=r=>DATA.rdy.some(x=>x.r===r),rr=cmp?on.filter(ok).slice(-2):(ok(q)?[q]:[]);if(!rr.length)return"";
+const get=ki=>r=>{const mob={};PROFALL.filter(p=>p.r===r).forEach(p=>mob[p.k]=p.mob);return DATA.rdy.filter(x=>x.r===r&&rdyF()(x)).map(x=>{const v=x.v[RIDX[ki]],n=mob[x.k];return v==null||!n?null:{k:x.k,d:x.d,t:x.t,u:x.u,n,c:Math.round(v/100*n)}}).filter(Boolean)};
+return compView("Team composition","Mobile teams by membership, from NEAP readiness. Counts are the readiness percentage applied to each UC's mobile teams, so they are derived and not reported counts.",[{id:"tgov",name:"Government accountable teams",short:"Govt accountable",get:get("govt")},{id:"tfem",name:"Female teams",short:"Female",get:get("female")},{id:"tloc",name:"Local teams",short:"Local",get:get("local")}],rr)}
 function pgAic(q,cmp,on,dsel){const S="AIC/UCMO training",dk=preDK(),rr=cmp?on:[q];
 const rec=(i,r,d)=>monRec(S,AICMAP[i]||i,r,d||dk);
 const N=(i,r,d)=>{const x=rec(i,r,d);return x&&x.N!=null?x.N:null};
 if(!rr.some(r=>DATA.mon.some(m=>m.Source===S&&m.Round===r)))return `<div class="empty">No AIC and UCMO training records for ${cmp?"the selected campaigns":q}.</div>`;
 let h="";
-if(!cmp){const s=N("Sessions monitored",q);if(s!=null){const at=N("Participants attended",q),ex=N("Participants",q),fe=N("Female attendees",q),nw=N("First-time attendees",q);
-h+=`<div class="kband">${[["Sessions monitored",nf(s)],["UCs reported",nf(N("UCs reported",q))],["Expected participants",nf(ex)],["Attended",at==null?"–":nf(at)+" ("+(ex?(at/ex*100).toFixed(0):"–")+"%)"],["Female participants",fe==null?"–":nf(fe)+" ("+(at?(fe/at*100).toFixed(0):"–")+"%)"],["First-time attendees",nf(nw)]].map(c=>`<div class="k"><div class="kn">${c[0]}</div><div class="kv">${c[1]}</div></div>`).join("")}</div>`}}
+const SE=cmp?[]:DATA.aict.filter(x=>x.r===q&&(FL.d==="ALL"?DISTS.includes(x.D):x.D===FL.d)&&(FL.t==="ALL"||x.T===FL.t.toUpperCase()));
+if(!cmp&&SE.length){const sm=k=>SE.reduce((t,x)=>t+(x[k]||0),0),s=SE.length,at=sm("a"),ex=sm("e"),fe=sm("f"),nw=sm("n");
+h+=`<div class="kband">${[["Sessions monitored",nf(s)],["UCs reported",nf(new Set(SE.map(x=>x.D+"|"+x.u)).size)],["Expected participants",nf(ex)],["Attended",nf(at)+" ("+(ex?(at/ex*100).toFixed(0):"–")+"%)"],["Female participants",nf(fe)+" ("+(at?(fe/at*100).toFixed(0):"–")+"%)"],["First-time attendees",nf(nw)]].map(c=>`<div class="k"><div class="kn">${c[0]}</div><div class="kv">${c[1]}</div></div>`).join("")}</div>`;
+const grp=dsel?[...new Set(SE.map(x=>x.T))].sort().map(t=>({n:tc(t),f:x=>x.T===t})):DISTS.map(d=>({n:title_(d),f:x=>x.D===d})),G=grp.map(g=>({n:g.n,z:SE.filter(g.f)})).filter(g=>g.z.length);
+const sum=(z,k)=>z.reduce((t,x)=>t+(x[k]||0),0);
+/* graphs */
+const all=[];AICG.forEach(([g,ls])=>ls.forEach(l=>{const x=rec(l,q);if(x&&x.Pct!=null)all.push({name:l,v:x.Pct*100,N:x.N})}));
+const low=all.filter(x=>x.v<100).sort((a,b)=>a.v-b.v).slice(0,10);
+const g1=card("Requirements not fully met",low.length?"Share of sessions meeting each requirement. Only requirements below 100% are shown, lowest first.":"All "+all.length+" requirements were met in every monitored session.",low.length?hbars(low.map(x=>({name:x.name,v:Math.round(x.v*10)/10,bad:x.v<85,good:false})),"%",100)+note("Red is below 85%. The requirement is counted only where it was asked."):`<p class="svs">Nothing to flag.</p>`);
+const g2=card("Attendance by "+(dsel?"tehsil":"district"),"Participants who attended, as % of expected participants. Red is below 90%.",hbars(G.map(g=>({name:g.n,v:sum(g.z,"e")?Math.round(sum(g.z,"a")/sum(g.z,"e")*1000)/10:0,bad:sum(g.z,"e")&&sum(g.z,"a")/sum(g.z,"e")<.9,good:sum(g.z,"e")&&sum(g.z,"a")/sum(g.z,"e")>=.9})),"%",100));
+const du=G.map(g=>({label:g.n,v:[g.z.filter(x=>x.du!=null&&x.du<180).length,g.z.filter(x=>x.du!=null&&x.du>=180&&x.du<=240).length,g.z.filter(x=>x.du!=null&&x.du>240).length]}));
+const g3=card("Session duration","Number of sessions by recorded length. Under 3 hours is short of the standard.",stack(du,DURP,"sessions")+legendS(DURP));
+const g4=card("Female share of attendees","Female participants as % of attendees.",hbars(G.map(g=>({name:g.n,v:sum(g.z,"a")?Math.round(sum(g.z,"f")/sum(g.z,"a")*1000)/10:0})),"%",100));
+h+=`<div class="g-vis g2">${g1}${g2}</div><div class="g-vis g2">${g3}${g4}</div>`}
+/* requirements table, collapsed */
 const rows=[];AICG.forEach(([g,ls])=>ls.forEach(l=>{if(rr.some(r=>rec(l,r)))rows.push({g,l})}));
-const cols=[{k:"g",h:"Requirement",l:1,f:r=>r.g},{k:"l",h:"Indicator",l:1,f:r=>r.l}].concat(rr.map(r=>({k:r,h:cmp?SIASH[r]:(dsel?title(FL.d):"Division"),f:x=>monFmt(rec(x.l,r)),c:x=>monCls(rec(x.l,r)),v:x=>{const z=rec(x.l,r);return z&&z.Pct!=null?z.Pct:-1}})));
-if(!cmp){const dd=["DIVISION"].concat(DISTS);cols.length=2;dd.forEach(d=>cols.push({k:d,h:d==="DIVISION"?"Division":title(d),f:x=>monFmt(rec(x.l,q,d)),c:x=>monCls(rec(x.l,q,d)),v:x=>{const z=rec(x.l,q,d);return z&&z.Pct!=null?z.Pct:-1}}))}
-h+=card("Requirements met, % of monitored sessions","Green is 95% or more, amber 85 to 94%, red below 85%. Share of sessions where the item was observed, among sessions where it was asked.",`<div class="tw">${table("aicq"+(cmp?"c":"s"),cols,rows,{nosort:1})}</div>`);
+let cols;
+if(!cmp){const dd=["DIVISION"].concat(DISTS);cols=[{k:"l",h:"Requirement",l:1,f:r=>r.l},{k:"g",h:"Group",l:1,f:r=>r.g}];dd.forEach(d=>cols.push({k:d,h:d==="DIVISION"?"Division":title_(d),f:x=>monFmt(rec(x.l,q,d)),c:x=>monCls(rec(x.l,q,d)),v:x=>{const z=rec(x.l,q,d);return z&&z.Pct!=null?z.Pct:-1}}))}
+else{cols=[{k:"l",h:"Requirement",l:1,f:r=>r.l},{k:"g",h:"Group",l:1,f:r=>r.g}].concat(rr.map(r=>({k:r,h:SIASH[r].trim(),f:x=>monFmt(rec(x.l,r)),c:x=>monCls(rec(x.l,r)),v:x=>{const z=rec(x.l,r);return z&&z.Pct!=null?z.Pct:-1}})))}
+const tb=`<div class="tw">${table("aicq"+(cmp?"c":"s"),cols,rows,{nosort:1})}</div>`;
+h+=card("All requirements, % of monitored sessions","Green is 95% or more, amber 85 to 94%, red below 85%.",cmp?tb:det("Show all "+rows.length+" requirements by district",tb));
 h+=aicComp(q,cmp,on);
-if(cmp)return h;
-const SE=DATA.aict.filter(x=>x.r===q&&(FL.d==="ALL"?DISTS.includes(x.D):x.D===FL.d)&&(FL.t==="ALL"||x.T===FL.t.toUpperCase()));
-if(!SE.length)return h;
-const grp=dsel?[...new Set(SE.map(x=>x.T))].sort().map(t=>({n:tc(t),f:x=>x.T===t})):DISTS.map(d=>({n:title(d),f:x=>x.D===d}));
-const ag=(f)=>{const z=SE.filter(f),s=z.length,sm=k=>z.reduce((t,x)=>t+(x[k]||0),0);return{s,e:sm("e"),a:sm("a"),f:sm("f"),n:sm("n"),d1:z.filter(x=>x.dy===1).length,d2:z.filter(x=>x.dy===2).length,lo:z.filter(x=>x.du!=null&&x.du<180).length,mi:z.filter(x=>x.du!=null&&x.du>=180&&x.du<=240).length,hi:z.filter(x=>x.du!=null&&x.du>240).length,uc:new Set(z.map(x=>x.u)).size}};
-const gr=grp.map(g=>Object.assign(ag(g.f),{nm:g.n})).concat([Object.assign(ag(()=>true),{nm:dsel&&FL.t==="ALL"?title(FL.d)+" total":"Division total",_tot:1})]);
+if(cmp||!SE.length)return h;
+const grp=dsel?[...new Set(SE.map(x=>x.T))].sort().map(t=>({n:tc(t),f:x=>x.T===t})):DISTS.map(d=>({n:title_(d),f:x=>x.D===d}));
+const ag=f=>{const z=SE.filter(f),sm=k=>z.reduce((t,x)=>t+(x[k]||0),0);return{s:z.length,e:sm("e"),a:sm("a"),f:sm("f"),n:sm("n"),lo:z.filter(x=>x.du!=null&&x.du<180).length}};
+const gr=grp.map(g=>Object.assign(ag(g.f),{nm:g.n})).filter(r=>r.s).concat([Object.assign(ag(()=>true),{nm:dsel&&FL.t==="ALL"?title_(FL.d)+" total":"Division total",_tot:1})]);
 const pcs=(a,b)=>b?(a/b*100).toFixed(1)+"%":"–";
-h+=card("Participation and duration, "+(dsel?"by tehsil":"by district"),"Sessions, attendance and session length. Under 3 hours is short of the standard session.",`<div class="tw">${table("aicp",[{k:"nm",h:dsel?"Tehsil":"District",l:1,v:r=>r.nm},{k:"s",h:"Sessions",f:r=>nf(r.s),v:r=>r.s},{k:"uc",h:"UCs",f:r=>nf(r.uc),v:r=>r.uc},{k:"e",h:"Expected",f:r=>nf(r.e),v:r=>r.e},{k:"a",h:"Attended",f:r=>nf(r.a),v:r=>r.a},{k:"at",h:"Attendance",f:r=>pcs(r.a,r.e),v:r=>r.e?r.a/r.e:-1},{k:"f",h:"Female",f:r=>nf(r.f),v:r=>r.f},{k:"fp",h:"Female share",f:r=>pcs(r.f,r.a),v:r=>r.a?r.f/r.a:-1},{k:"n2",h:"First-time",f:r=>nf(r.n),v:r=>r.n},{k:"d1",h:"Day 1",f:r=>nf(r.d1),v:r=>r.d1},{k:"d2",h:"Day 2",f:r=>nf(r.d2),v:r=>r.d2},{k:"lo",h:"Under<br>3 h",f:r=>nf(r.lo),v:r=>r.lo},{k:"mi",h:"3 to<br>4 h",f:r=>nf(r.mi),v:r=>r.mi},{k:"hi",h:"Above<br>4 h",f:r=>nf(r.hi),v:r=>r.hi}],gr,{nosort:1})}</div>`);
-const og={};SE.forEach(x=>{const k=x.o||"Not stated";(og[k]=og[k]||{o:k,s:0,a:0,e:0,w:0}).s++;og[k].a+=x.a;og[k].e+=x.e;og[k].w+=x.x.length?1:0});
-h+=card("Monitoring by organisation","Who monitored the sessions, and how many sessions had at least one missed requirement.",`<div class="tw">${table("aico",[{k:"o",h:"Organisation",l:1,v:r=>r.o},{k:"s",h:"Sessions",f:r=>nf(r.s),v:r=>r.s},{k:"w",h:"Sessions with a missed item",f:r=>nf(r.w),v:r=>r.w},{k:"a",h:"Attendance",f:r=>pcs(r.a,r.e),v:r=>r.e?r.a/r.e:-1}],Object.values(og).sort((a,b)=>b.s-a.s),{nosort:1})}</div>`);
+h+=card("Participation, "+(dsel?"by tehsil":"by district"),"Red marks attendance below 90%.",`<div class="tw">${table("aicp",[{k:"nm",h:dsel?"Tehsil":"District",l:1,v:r=>r.nm},{k:"s",h:"Sessions",f:r=>nf(r.s),v:r=>r.s},{k:"e",h:"Expected",f:r=>nf(r.e),v:r=>r.e},{k:"a",h:"Attended",f:r=>nf(r.a),v:r=>r.a},{k:"at",h:"Attendance",f:r=>pcs(r.a,r.e),c:r=>r.e?(r.a/r.e>=.9?"pass":"fail"):"",v:r=>r.e?r.a/r.e:-1},{k:"fp",h:"Female share",f:r=>pcs(r.f,r.a),v:r=>r.a?r.f/r.a:-1},{k:"n2",h:"First-time",f:r=>nf(r.n),v:r=>r.n},{k:"lo",h:"Under 3 hours",f:r=>nf(r.lo),v:r=>r.lo}],gr,{nosort:1})}</div>`);
 const miss=SE.filter(x=>x.x.length||x.c||(x.e&&x.a/x.e<.8)||(x.du!=null&&x.du<180));
-h+=card("Sessions needing follow-up ("+miss.length+" of "+SE.length+")","Sessions with a missed requirement, attendance below 80%, a session under 3 hours or a comment from the monitor.",`<div class="tw">${table("aics",[{k:"D",h:"District",l:1,f:r=>title(r.D),v:r=>r.D},{k:"T",h:"Tehsil",l:1,f:r=>tc(r.T),v:r=>r.T},{k:"u",h:"UC",l:1,f:r=>esc(r.u.length>34?r.u.slice(0,32)+"…":r.u),v:r=>r.u},{k:"o",h:"Monitor",l:1,f:r=>esc(r.m)+(r.o?" ("+esc(r.o)+")":""),v:r=>r.m},{k:"a",h:"Attended",f:r=>nf(r.a)+" of "+nf(r.e),v:r=>r.e?r.a/r.e:-1},{k:"du",h:"Minutes",f:r=>r.du==null?"–":nf(r.du),v:r=>r.du==null?-1:r.du},{k:"x",h:"Missed requirements",l:1,f:r=>r.x.length?esc(r.x.join(", ")):"–",v:r=>r.x.length},{k:"c",h:"Monitor comment",l:1,f:r=>esc(r.c)||"–",v:r=>r.c}],miss,{nosort:1,limit:40})}</div>`);
+const iss=x=>{const a=[];if(x.x.length)a.push("Missed: "+x.x.join(", "));if(x.e&&x.a/x.e<.8)a.push("Attendance "+Math.round(x.a/x.e*100)+"%");if(x.du!=null&&x.du<180)a.push("Under 3 hours");if(x.c)a.push("Monitor: "+x.c);return a.join(". ")};
+h+=card("Sessions needing follow-up ("+miss.length+" of "+SE.length+")","Sessions with a missed requirement, attendance below 80%, a session under 3 hours or a comment from the monitor.",`<div class="tw">${table("aics",[{k:"D",h:"District",l:1,f:r=>title_(r.D),v:r=>r.D},{k:"T",h:"Tehsil",l:1,f:r=>tc(r.T),v:r=>r.T},{k:"u",h:"UC",l:1,f:r=>esc(r.u.length>30?r.u.slice(0,28)+"…":r.u),v:r=>r.u},{k:"o",h:"Monitor",l:1,f:r=>esc(r.m)+(r.o?" ("+esc(r.o)+")":""),v:r=>r.m},{k:"a",h:"Attended",f:r=>nf(r.a)+" of "+nf(r.e),v:r=>r.e?r.a/r.e:-1},{k:"x",h:"Issues",l:1,f:r=>esc(iss(r)),v:r=>r.x.length}],miss,{nosort:1,limit:10})}</div>`);
 return h}
-
-const CB=["90% or more","60% to below 90%","Below 60%"],cbOf=p=>p==null?-1:p>=90?0:p>=60?1:2,cbCl=p=>p==null?"":p>=90?"pass":p>=60?"watch":"fail";
-const lastTwo=(q,ok)=>PRE_R.filter(r=>PRE_R.indexOf(r)<=PRE_R.indexOf(q)&&ok(r)).slice(-2);
-function compSec(title,what,rr,get){
-const D=rr.map(r=>get(r)),M=new Map();D.forEach((a,i)=>a.forEach(x=>{const o=M.get(x.k)||{k:x.k,d:x.d,t:x.t,u:x.u};o["n"+i]=x.n;o["c"+i]=x.c;M.set(x.k,o)}));
-const U=[...M.values()],pc1=(o,i)=>o["n"+i]>0?o["c"+i]/o["n"+i]*100:null,L=rr.length-1;
-if(!U.length)return "";
-const sr=CB.map((b,j)=>{const o={b,j};rr.forEach((r,i)=>{const w=U.filter(u=>pc1(u,i)!=null),c=w.filter(u=>cbOf(pc1(u,i))===j);o["c"+i]=c.length;o["p"+i]=w.length?c.length/w.length:null;o["u"+i]=c.map(u=>tc(u.u)).sort().join(", ")});return o});
-const scols=[{k:"b",h:"Share of "+what,l:1,f:r=>r.b}];rr.forEach((r,i)=>{scols.push({k:"c"+i,h:SIASH[r].trim()+"<br>UCs",f:x=>nf(x["c"+i])});scols.push({k:"p"+i,h:SIASH[r].trim()+"<br>% of UCs",f:x=>x["p"+i]==null?"–":pc(x["p"+i]),c:x=>cbCl(x.j===0?95:x.j===1?75:30)})});scols.push({k:"u"+L,h:"UCs, "+SIASH[rr[L]].trim(),l:1,f:x=>esc(x["u"+L])||"–"});
-let h=card(title+": UCs by band","Number and share of UCs in each band of "+what+". UCs with no data are not counted."+(rr.length>1?"":""),`<div class="tw">${table("cb_"+title.replace(/\W/g,""),scols,sr,{nosort:1})}</div>`);
-const G={};U.forEach(u=>{const g=G[u.d+"|"+u.t]=G[u.d+"|"+u.t]||{d:u.d,t:u.t,n:rr.map(()=>0),c:rr.map(()=>0),us:0};g.us++;rr.forEach((r,i)=>{if(u["n"+i]>0){g.n[i]+=u["n"+i];g.c[i]+=u["c"+i]}})});
-const tr=[];const ds=[...new Set(U.map(u=>u.d))].sort((a,b)=>DISTS.indexOf(a)-DISTS.indexOf(b)),tot=rr.map(()=>[0,0]);
-ds.forEach(d=>{const ts=Object.values(G).filter(g=>g.d===d).sort((a,b)=>a.t<b.t?-1:1),dt=rr.map(()=>[0,0]);ts.forEach(g=>{const o={nm:tc(g.t),d:title_(d)};rr.forEach((r,i)=>{o["n"+i]=g.n[i];o["c"+i]=g.c[i];dt[i][0]+=g.n[i];dt[i][1]+=g.c[i]});tr.push(o)});const o={nm:title_(d)+" total",_tot:1};rr.forEach((r,i)=>{o["n"+i]=dt[i][0];o["c"+i]=dt[i][1];tot[i][0]+=dt[i][0];tot[i][1]+=dt[i][1]});tr.push(o)});
-if(ds.length>1){const o={nm:"Division total",_tot:1};rr.forEach((r,i)=>{o["n"+i]=tot[i][0];o["c"+i]=tot[i][1]});tr.push(o)}
-const tcol=[{k:"nm",h:"Tehsil",l:1,v:r=>r.nm}];rr.forEach((r,i)=>{const s=SIASH[r].trim();tcol.push({k:"n"+i,h:s+"<br>total",f:x=>nf(x["n"+i])});tcol.push({k:"c"+i,h:s+"<br>count",f:x=>nf(x["c"+i])});tcol.push({k:"p"+i,h:s+"<br>%",f:x=>x["n"+i]?pc(x["c"+i]/x["n"+i]):"–",c:x=>x["n"+i]?cbCl(x["c"+i]/x["n"+i]*100):""})});
-h+=card(title+": by tehsil","Totals, count and share by tehsil, with a total for each district.",`<div class="tw">${table("ct_"+title.replace(/\W/g,""),tcol,tr,{nosort:1})}</div>`);
-const ucol=[{k:"u",h:"UC",l:1,f:x=>esc(tc(x.u)),v:x=>x.u},{k:"t",h:"Tehsil",l:1,f:x=>tc(x.t),v:x=>x.t}];rr.forEach((r,i)=>{const s=SIASH[r].trim();ucol.push({k:"n"+i,h:s+"<br>total",f:x=>x["n"+i]==null?"–":nf(x["n"+i]),v:x=>x["n"+i]==null?-1:x["n"+i]});ucol.push({k:"c"+i,h:s+"<br>count",f:x=>x["c"+i]==null?"–":nf(x["c"+i]),v:x=>x["c"+i]==null?-1:x["c"+i]});ucol.push({k:"p"+i,h:s+"<br>%",f:x=>{const p=pc1(x,i);return p==null?"–":pc(p/100)},c:x=>cbCl(pc1(x,i)),v:x=>{const p=pc1(x,i);return p==null?-1:p}})});
-const us=U.slice().sort((a,b)=>(pc1(a,L)??999)-(pc1(b,L)??999));
-h+=card(title+": UC list","Lowest share first. Click a heading to sort.",`<div class="tw">${table("cu_"+title.replace(/\W/g,""),ucol,us,{sort:"p"+L,dir:1,limit:15})}</div>`);
-return h}
-const title_=d=>title(d);
-function aicComp(q,cmp,on){const ok=r=>DATA.aicc.some(x=>x.r===r),rr=cmp?on.filter(ok).slice(-2):(ok(q)?[q]:[]);if(!rr.length)return "";
-const get=m=>r=>DATA.aicc.filter(x=>x.r===r&&(FL.d==="ALL"?DISTS.includes(x.d):x.d===FL.d)&&(FL.t==="ALL"||x.t===FL.t.toUpperCase())).map(x=>({k:x.k,d:x.d,t:x.t,u:x.u,n:x.n,c:x[m]}));
-return compSec("Government accountable AICs","AICs that are government accountable",rr,get("g"))+compSec("Female AICs","AICs that are female",rr,get("f"))}
-function teamComp(q,cmp,on){const rr=cmp?on.filter(r=>DATA.rdy.some(x=>x.r===r)).slice(-2):(DATA.rdy.some(x=>x.r===q)?[q]:[]);if(!rr.length)return "";
-const get=ki=>r=>{const mob={};PROFALL.filter(p=>p.r===r).forEach(p=>mob[p.k]=p.mob);return DATA.rdy.filter(x=>x.r===r&&rdyF()(x)).map(x=>{const v=x.v[RIDX[ki]],n=mob[x.k];return v==null||!n?null:{k:x.k,d:x.d,t:x.t,u:x.u,n,c:Math.round(v/100*n)}}).filter(Boolean)};
-return `<div class="sec-h" style="margin-top:22px"><h2>Team composition</h2><p>Mobile teams by membership, from NEAP readiness. Counts are the readiness percentage applied to each UC's mobile teams, so they are derived, not reported counts.</p></div>`+compSec("Government accountable teams","mobile teams with a government accountable member",rr,get("govt"))+compSec("Female teams","mobile teams with a female member",rr,get("female"))+compSec("Local teams","mobile teams with a local member",rr,get("local"))}
+/* team training graphs */
+function ttGraphs(cs,dsel){const tot=cs[cs.length-1],dc=cs.slice(0,-1).filter(c=>c.q),H=DATA.ttind;if(!tot||!tot.q)return"";
+const lv=(c,k)=>c.q?c.q.i[k]:null;
+const low=H.map((x,i)=>({name:ttPlain(i),v:lv(tot,x.k),k:x.k})).filter(x=>x.v!=null&&x.v<100).sort((a,b)=>a.v-b.v);
+const g1=card("Indicators not fully met",low.length?"Share of sessions meeting each indicator, "+(dsel?title_(FL.d):"division")+". Only indicators below 100% are shown, lowest first. Red is below 90%.":"Every indicator was met in all monitored sessions.",low.length?hbars(low.slice(0,10).map(x=>({name:x.name,v:Math.round(x.v*10)/10,bad:x.v<TTB,good:false})),"%",100):`<p class="svs">Nothing to flag.</p>`);
+const g2=card("Attendance by "+(dsel?"tehsil":"district"),"Participants who attended, as % of expected. Red is below 90%.",hbars(dc.filter(c=>c.q.exp).map(c=>{const v=c.q.pa/c.q.exp*100;return{name:c.h,v:Math.round(v*10)/10,bad:v<TTB,good:v>=TTB}}),"%",100));
+const du=dc.map(c=>({label:c.h,v:c.q.du.slice()}));
+const g3=card("Session duration","Number of sessions by recorded length. Under 3 hours is short of the standard.",stack(du,DURP,"sessions")+legendS(DURP));
+const rds=TTRS.filter(r=>ttGet(r,dsel?FL.d:"DIVISION",null)),keys=low.length?low.slice(0,5):H.slice(0,5).map(x=>({name:ttPlain(H.indexOf(x)),k:x.k}));
+const g4=rds.length>1?card("Weakest indicators across rounds","Same indicators in each round with monitoring data, "+(dsel?title_(FL.d):"division")+".",groupChart(keys.map(x=>({name:x.name.length>16?x.name.slice(0,15)+"…":x.name,k:x.k})),rds,(r,c)=>{const q=ttGet(r,dsel?FL.d:"DIVISION",null);const v=q?q.i[c.k]:null;return v==null?0:v/100},pf,1)+campLg(rds)):card("Female share of attendees","Female participants as % of attendees.",hbars(dc.filter(c=>c.q.pa).map(c=>({name:c.h,v:Math.round(c.q.fe/c.q.pa*1000)/10})),"%",100));
+return `<div class="g-vis g2">${g1}${g2}</div><div class="g-vis g2">${g3}${g4}</div>`}
 function dayRows(){const D=FL.d==="ALL"?DISTS:[FL.d];const out=[];[1,2,3].forEach(d=>{const f=r=>DATA.day.filter(x=>x.Cday===d&&D.includes(x.District)&&(r===LAT?x.Round===LAT:x.Round===PREV(x.District)));const calc=a=>{const rm=a.reduce((s,x)=>s+x.RecNA+x.RecRef,0),cv=a.reduce((s,x)=>s+x.CovNA+x.CovRef,0);return{rm,cv,sd:rm?cv/rm:null,main:a.reduce((s,x)=>s+x.Main,0)}};out.push({d,a:calc(f("PREV")),b:calc(f(LAT))})});return out}
 
 const cxS=v=>v==null?"":v>=.95?"pass":v>=.90?"watch":"fail",sxS=v=>v==null?"":(q=>q>=.5?"pass":q>=.4?"watch":"fail")(Math.round(v*100)/100);
@@ -1864,7 +1895,7 @@ const base=[{k:"l",h:dsel?"Measure":"Measure",l:1,v:r=>r.l}];
 const pr=[["Sessions monitored","s"],["UCs reported","uc"],["Expected participants","exp"],["Attended","pa"],["Female participants","fe"],["First-time attendees","nw"]].map(([l,k])=>({l,m:k}));
 pr.splice(4,0,{l:"Attendance",f:q=>q.exp?(q.pa/q.exp*100).toFixed(1)+"%":"–"});pr.splice(6,0,{l:"Female share of attendees",f:q=>q.pa?(q.fe/q.pa*100).toFixed(1)+"%":"–"});
 const pcols=base.concat(cs.map(c=>({k:c.k,h:c.h,f:r=>{const q=c.q;if(!q)return "–";return r.f?r.f(q):nf(q[r.m])}})));
-h+=ttExtra(cs,dsel,src);
+h+=ttExtra(cs,dsel,src);h+=ttGraphs(cs,dsel);
 const mkRows=fn=>{let pg="";return H.filter(x=>fn(x.k)).map(x=>{const o={g:x.g,l:x.l,key:x.k,gg:x.g};pg=x.g;return o})};const rows=mkRows(k=>cs.some(c=>c.q&&c.q.i[k]!=null));
 const icols=[{k:"g",h:"Requirement",l:1,f:r=>r.g}].concat([{k:"l",h:"Indicator",l:1,f:r=>r.l}]).concat(cs.map(c=>({k:c.k,h:c.h,f:r=>{const v=c.q?c.q.i[r.key]:null;return ttPc(v)},c:r=>ttCls(c.q?c.q.i[r.key]:null)})));
 h+=card("Key indicators, % of monitored sessions","Green is 90% or more, red is below 90%. A dash means the question was not asked in that round.",`<div class="tw">${table("tti",icols,rows,{nosort:1})}</div>`);
