@@ -224,6 +224,29 @@ b1, b2 = sm1[5]['sm'], sm2[5]['sm']
 mc1 = a1['cm'] / a1['rm']; mc2 = a2['cm'] / a2['rm']
 callout(sl, 8.0, 4.5, 4.85, 2.2, [[(f'In {S2}, {nf(a2["rm"])} children were recorded missed and {pc(mc2)} were covered (benchmark 95%; {pc(mc1)} in {S1}). Still missed: {nf(b2)} children, {pc(b2/a2["tg"],2)} of the target (benchmark 0.75% or less) and {pc(b2/a2["rm"])} of recorded missed (benchmark 5% or less). {S1}: {nf(b1)}. Leftover: {nf(sm2[5]["lor"])} recorded in {S2} ({nf(sm1[5]["lor"])} in {S1}); still leftover {nf(sm2[5]["lo"])} ({nf(sm1[5]["lo"])} in {S1}).', {'size': 11})]], 'Key message')
 
+# ------------------------------------------------------------------ 10b what happened to missed children by district
+sl = dk.slide(); header(dk, sl, 'What happened to missed children by district', f'Last two campaigns: {S1} and {S2}', 4, source='Share of recorded missed children covered the same day, covered later in the campaign, or still missed. Source: control room data.')
+SEG = [('Covered same day', C['pass_']), ('Covered later', '5FA8A0'), ('Still missed', C['fail'])]
+for j, (lt, lc) in enumerate(SEG):
+    rect(sl, 0.5 + j * 3.0, 1.27, 0.3, 0.3, lc); text(sl, 0.9 + j * 3.0, 1.22, 2.4, 0.4, lt, 13, False, 'ink', anchor='m')
+PX = [2.4, 7.7]; PW = 5.15
+for k, S_ in enumerate((S1, S2)):
+    r_ = rect(sl, PX[k], 1.75, PW, 0.42, C['teal']); shape_text(r_, S_, 13, True, 'white')
+for i, nm_ in enumerate(NN):
+    y = 2.3 + i * 0.72
+    text(sl, 0.5, y, 1.8, 0.62, nm_, 14, True, 'ink', align='r', anchor='m')
+    for k in (0, 1):
+        a = CC[k][i]
+        if not a['rm']: continue
+        same = a['sd']; cov_ = a['cm'] / a['rm']; later = max(cov_ - same, 0); still = max(1 - same - later, 0)
+        x = PX[k]
+        for v, (lt, lc) in zip((same, later, still), SEG):
+            w = PW * v
+            if w <= 0: continue
+            b = rect(sl, x, y, w, 0.62, lc)
+            if w > 0.3: shape_text(b, f'{round(v * 100)}%', 13, True, 'white')
+            x += w
+
 # ------------------------------------------------------------------ 11 ICM
 sl = dk.slide(); header(dk, sl, f'Last two campaigns: ICM, {S1} and {S2}', 'Independent campaign monitoring; each district shows both campaigns', 4, source='Recall = children vaccinated (by recall) ÷ children seen. FM seen = finger-marked ÷ children checked. NT = No Team (team did not visit); TVBMC = Team Visited but Missed the Child. Areas by UC: see backup slides.')
 tgrid(sl, 1.28, [
