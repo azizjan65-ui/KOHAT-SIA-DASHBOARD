@@ -230,18 +230,11 @@ def icm_map(area, camps, kind, data):
     from matplotlib.patches import Polygon
     from PIL import Image
     fn = os.path.join(HERE, 'maps', f"icmc_{area}_{'-'.join(c.split()[0]+c.split()[1] for c in camps)}_{kind}.jpg")
-    g = geo(); k = math.cos(math.radians(33.4))
-    fig, ax = plt.subplots(figsize=(7.2, 5.8), dpi=150); xs = []; ys = []
-    cen = {}
-    for di, teh, name, rings in g['uc']:
-        dn = D5[di]
-        if area != 'ALL' and dn != area: continue
-        fill = ['#DCEBE6', '#EAF1D9', '#E6E0F0', '#F3E7D3', '#E1E7F2'][di] if area == 'ALL' else '#E8F0EE'
-        allp = []
-        for r in rings:
-            pts = [(x * k, y) for x, y in r]; xs += [q[0] for q in pts]; ys += [q[1] for q in pts]; allp += pts
-            ax.add_patch(Polygon(pts, closed=True, fc=fill, ec='white', lw=0.7))
-        cen[(dn, _norm(name))] = (sum(q[0] for q in allp) / len(allp), sum(q[1] for q in allp) / len(allp))
+    import mapbase as mb
+    fig, ax = plt.subplots(figsize=(7.2, 5.8), dpi=200)
+    cen, xs, ys = mb.draw(ax, area); m = 0.03
+    xl = (min(xs) - m, max(xs) + m); yl = (min(ys) - m, max(ys) + m)
+    if area != 'ALL': mb.label_uc(ax, None, area, size=7.5, dy=0.011)
     key = 'pa' if kind == 'pa' else 'ma'
     def find(x):
         c = cen.get((x['d'], _norm(x['u'])))
@@ -261,14 +254,14 @@ def icm_map(area, camps, kind, data):
         lst = sorted(lst, key=lambda t: t[1]); n = len(lst); top = max(t[0] for t in lst)
         for j, (v, ci) in enumerate(lst):
             px = cc[0] + (j - (n - 1) / 2) * dx * (1 + 0.04 * max(top - 1, 0))
-            ax.scatter([px], [cc[1]], s=size(v), fc=CCOL[ci], ec='white', lw=1.2, zorder=5)
+            ax.scatter([px], [cc[1]], s=size(v), fc=CCOL[ci], ec='white', lw=1.2, zorder=8)
             ax.text(px, cc[1], str(v), ha='center', va='center', fontsize=(7.5 if area != 'ALL' else 5.5) + (1 if v > 4 else 0), color='white', fontweight='bold', zorder=21)
-        if area != 'ALL': ax.text(cc[0], cc[1] - 0.007 - 0.0017 * math.sqrt(size(top)), u.title(), ha='center', va='top', fontsize=5.5, color='#1B2B29', zorder=20, fontweight='bold')
-    ax.set_xlim(min(xs) - .01, max(xs) + .01); ax.set_ylim(min(ys) - .01, max(ys) + .01); ax.set_aspect('equal'); ax.axis('off'); plt.subplots_adjust(0, 0, 1, 1)
+    mb.label_districts(ax, area, xl, yl, avoid=[v[0] for v in spots.values()] if area == 'ALL' else None)
+    ax.set_xlim(*xl); ax.set_ylim(*yl); ax.set_aspect('equal'); ax.axis('off'); plt.subplots_adjust(0, 0, 1, 1)
     tmp = fn.replace('.jpg', '.png'); fig.savefig(tmp, facecolor='white'); plt.close(fig)
     im = Image.open(tmp).convert('RGB'); bb = Image.eval(im.convert('L'), lambda v: 255 - v).getbbox()
     im = im.crop((max(bb[0] - 8, 0), max(bb[1] - 8, 0), min(bb[2] + 8, im.size[0]), min(bb[3] + 8, im.size[1])))
-    im = im.resize((900, round(im.size[1] * 900 / im.size[0]))); im.save(fn, 'JPEG', quality=60, optimize=True); os.remove(tmp)
+    im = im.resize((1100, round(im.size[1] * 1100 / im.size[0]))); im.save(fn, 'JPEG', quality=58, optimize=True); os.remove(tmp)
     return fn, im.size[0] / im.size[1]
 
 def build_icm(p, tpl, area, camps, kind, log):
