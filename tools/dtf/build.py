@@ -189,10 +189,7 @@ def tgrid(sl, y, spec, row_h=0.34, size=10):
                 if i == 5: o['bold'] = True
                 r.append((v[0], o))
         rows.append(r)
-    mix = lambda h, t=0.9: '%02X%02X%02X' % tuple(int(int(C.get(h, h)[i:i + 2], 16) * (1 - t) + 255 * t) for i in (0, 2, 4))
-    GC = [C['teal2'], C['blue'], C['violet'], C['sepia'], C['watch'], C['teal']]
-    tint = [None, None] + [mix(GC[i], 0.88) for i in range(6) for _ in (0, 1)]
-    return table(sl, 0.5, y, 12.35, hdr, rows, [2.35, 1.15] + [0.735] * 12, row_h=row_h, head_h=0.34, size=size, head_size=9, align=['l', 'c'] + ['c'] * 12, zebra=False, groups=groups, block_starts={2 + 2 * i for i in range(6)}, col_tint=tint, group_fills=[C['teal']] + GC)
+    return table(sl, 0.5, y, 12.35, hdr, rows, [2.35, 1.15] + [0.735] * 12, row_h=row_h, head_h=0.34, size=size, head_size=9, align=['l', 'c'] + ['c'] * 12, zebra=False, groups=groups, block_box=[(2 + 2 * i, 3 + 2 * i) for i in range(6)], group_fills=[C['teal']] * 7)
 
 sl = dk.slide(); header(dk, sl, f'Last two campaigns: coverage, {S1} and {S2}', 'Children covered as a share of the target; each district shows both campaigns', 4, source='Source: control room data entered by UC. Same-day coverage = recorded missed children covered on the day. UCs below 40% are counted among UCs with missed children recorded.')
 tgrid(sl, 1.28, [

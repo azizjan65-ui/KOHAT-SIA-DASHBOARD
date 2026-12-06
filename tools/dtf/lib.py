@@ -100,22 +100,25 @@ def kpi(sl,x,y,w,h,value,label,sub=None,color='teal',tone=None):
     text(sl,x+0.1,y+h*0.58,w-0.2,0.3,label,11,True,'ink',align='c',anchor='t')
     if sub: text(sl,x+0.1,y+h*0.58+0.24,w-0.2,h*0.42-0.3,sub,9.5,False,'muted',align='c',anchor='t')
 
-def _cell_border(cell,color=C['line'],bottom=True,w=6350,left=None):
+def _cell_border(cell,color=C['line'],bottom=True,w=6350,left=None,right=None,top=None,bot=None):
     tcPr=cell._tc.get_or_add_tcPr()
     for tag in ('a:lnL','a:lnR','a:lnT','a:lnB'):
         for e in tcPr.findall(qn(tag)): tcPr.remove(e)
-    for tag in ('a:lnL','a:lnR','a:lnT'):
-        if tag=='a:lnL' and left:
-            ln=etree.SubElement(tcPr,qn(tag),w=str(left[1])); sf=etree.SubElement(ln,qn('a:solidFill')); etree.SubElement(sf,qn('a:srgbClr'),val=left[0]); continue
-        ln=etree.SubElement(tcPr,qn(tag),w='0'); etree.SubElement(ln,qn('a:noFill'))
-    ln=etree.SubElement(tcPr,qn('a:lnB'),w=str(w if bottom else 0))
-    if bottom: sf=etree.SubElement(ln,qn('a:solidFill')); etree.SubElement(sf,qn('a:srgbClr'),val=color)
-    else: etree.SubElement(ln,qn('a:noFill'))
-    # schema order: borders must precede fill
+    def side(tag,spec):
+        if spec:
+            ln=etree.SubElement(tcPr,qn(tag),w=str(spec[1])); sf=etree.SubElement(ln,qn('a:solidFill')); etree.SubElement(sf,qn('a:srgbClr'),val=spec[0])
+        else:
+            ln=etree.SubElement(tcPr,qn(tag),w='0'); etree.SubElement(ln,qn('a:noFill'))
+    side('a:lnL',left); side('a:lnR',right); side('a:lnT',top)
+    if bot: side('a:lnB',bot)
+    else:
+        ln=etree.SubElement(tcPr,qn('a:lnB'),w=str(w if bottom else 0))
+        if bottom: sf=etree.SubElement(ln,qn('a:solidFill')); etree.SubElement(sf,qn('a:srgbClr'),val=color)
+        else: etree.SubElement(ln,qn('a:noFill'))
     fills=[e for e in tcPr if e.tag in (qn('a:solidFill'),qn('a:noFill'))]
     for f in fills: tcPr.remove(f); tcPr.append(f)
 
-def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_size=10.5,fmt=None,align=None,head_fill='teal',zebra=True,bold_last=False,first_bold=True,groups=None,block_starts=(),col_tint=None,group_fills=None):
+def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_size=10.5,fmt=None,align=None,head_fill='teal',zebra=True,bold_last=False,first_bold=True,groups=None,block_starts=(),col_tint=None,group_fills=None,block_box=None,box_color='0B3C3A',box_w=28575):
     """rows: list of lists of str or (str,{fill,color,bold}) ; widths relative."""
     H0=2 if groups else 1
     nr=len(rows)+H0; nc=len(header_row); tot=sum(widths)
@@ -130,6 +133,16 @@ def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_si
     for r in range(H0): tb.rows[r].height=Inches(head_h)
     for r in range(H0,nr): tb.rows[r].height=Inches(row_h)
     align=align or (['l']+['c']*(nc-1))
+    BX=(box_color,box_w)
+    def sides(r,c):
+        L=R=T=B=None
+        for s0,e0 in (block_box or []):
+            if s0<=c<=e0:
+                if c==s0: L=BX
+                if c==e0: R=BX
+                if r==0: T=BX
+                if r==nr-1: B=BX
+        return dict(left=L,right=R,top=T,bot=B)
     def setc(cell,val,opts,al,sz,bold,color,fill):
         cell.margin_left=cell.margin_right=Inches(0.07); cell.margin_top=cell.margin_bottom=Inches(0.02)
         cell.vertical_anchor=MSO_ANCHOR.MIDDLE
@@ -144,11 +157,11 @@ def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_si
         for gi,(lab,span) in enumerate(groups):
             gf=(group_fills[gi] if group_fills else head_fill)
             for q in range(span): colg[c0+q]=gf
-            cell=tb.cell(0,c0); setc(cell,lab,{},'c' if lab else 'l',head_size,True,'white',gf); _cell_border(cell,'FFFFFF' if lab else gf,bool(lab),12700,left=(C['bg'],50800) if c0 in block_starts else None)
+            cell=tb.cell(0,c0); setc(cell,lab,{},'c' if lab else 'l',head_size,True,'white',gf); _cell_border(cell,'FFFFFF' if lab else gf,bool(lab),12700,**({**sides(0,c0),'right':sides(0,c0+span-1)['right']} if block_box else {'left':(C['bg'],50800) if c0 in block_starts else None}))
             if span>1: cell.merge(tb.cell(0,c0+span-1))
             c0+=span
     for c,hv in enumerate(header_row):
-        cell=tb.cell(H0-1,c); setc(cell,hv,{},align[c] if c else 'l',head_size,True,'white',colg[c] if groups else head_fill); _cell_border(cell,colg[c] if groups else C['teal'],False,left=(C['bg'],50800) if c in block_starts else None)
+        cell=tb.cell(H0-1,c); setc(cell,hv,{},align[c] if c else 'l',head_size,True,'white',colg[c] if groups else head_fill); _cell_border(cell,colg[c] if groups else C['teal'],False,**(sides(H0-1,c) if block_box else {'left':(C['bg'],50800) if c in block_starts else None}))
     for r,row in enumerate(rows,H0):
         last=bold_last and r==nr-1
         for c,v in enumerate(row):
@@ -156,7 +169,7 @@ def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_si
             if isinstance(v,tuple): v,o=v
             fill=o.get('fill') or (col_tint[c] if col_tint and col_tint[c] else None) or ('E4EEEC' if last else ('F7FAF9' if (zebra and r%2==0) else 'FFFFFF'))
             cell=tb.cell(r,c); setc(cell,v,o,o.get('align',align[c]),o.get('size',size),o.get('bold',last or (first_bold and c==0)),o.get('color','ink'),fill)
-            _cell_border(cell,left=(C['bg'],50800) if c in block_starts else None)
+            _cell_border(cell,**(sides(r,c) if block_box else {'left':(C['bg'],50800) if c in block_starts else None}))
     return gs
 
 def tone(v,good,watch=None,hi=True):
