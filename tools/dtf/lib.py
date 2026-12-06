@@ -100,11 +100,13 @@ def kpi(sl,x,y,w,h,value,label,sub=None,color='teal',tone=None):
     text(sl,x+0.1,y+h*0.58,w-0.2,0.3,label,11,True,'ink',align='c',anchor='t')
     if sub: text(sl,x+0.1,y+h*0.58+0.24,w-0.2,h*0.42-0.3,sub,9.5,False,'muted',align='c',anchor='t')
 
-def _cell_border(cell,color=C['line'],bottom=True,w=6350):
+def _cell_border(cell,color=C['line'],bottom=True,w=6350,left=None):
     tcPr=cell._tc.get_or_add_tcPr()
     for tag in ('a:lnL','a:lnR','a:lnT','a:lnB'):
         for e in tcPr.findall(qn(tag)): tcPr.remove(e)
     for tag in ('a:lnL','a:lnR','a:lnT'):
+        if tag=='a:lnL' and left:
+            ln=etree.SubElement(tcPr,qn(tag),w=str(left[1])); sf=etree.SubElement(ln,qn('a:solidFill')); etree.SubElement(sf,qn('a:srgbClr'),val=left[0]); continue
         ln=etree.SubElement(tcPr,qn(tag),w='0'); etree.SubElement(ln,qn('a:noFill'))
     ln=etree.SubElement(tcPr,qn('a:lnB'),w=str(w if bottom else 0))
     if bottom: sf=etree.SubElement(ln,qn('a:solidFill')); etree.SubElement(sf,qn('a:srgbClr'),val=color)
@@ -113,7 +115,7 @@ def _cell_border(cell,color=C['line'],bottom=True,w=6350):
     fills=[e for e in tcPr if e.tag in (qn('a:solidFill'),qn('a:noFill'))]
     for f in fills: tcPr.remove(f); tcPr.append(f)
 
-def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_size=10.5,fmt=None,align=None,head_fill='teal',zebra=True,bold_last=False,first_bold=True,groups=None):
+def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_size=10.5,fmt=None,align=None,head_fill='teal',zebra=True,bold_last=False,first_bold=True,groups=None,block_starts=(),col_tint=None,group_fills=None):
     """rows: list of lists of str or (str,{fill,color,bold}) ; widths relative."""
     H0=2 if groups else 1
     nr=len(rows)+H0; nc=len(header_row); tot=sum(widths)
@@ -138,21 +140,23 @@ def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_si
         if fill: cell.fill.solid(); cell.fill.fore_color.rgb=rgb(C.get(fill,fill))
         else: cell.fill.background()
     if groups:
-        c0=0
-        for lab,span in groups:
-            cell=tb.cell(0,c0); setc(cell,lab,{},'c' if lab else 'l',head_size,True,'white',head_fill); _cell_border(cell,'FFFFFF' if lab else C['teal'],bool(lab),12700)
+        c0=0; colg={}
+        for gi,(lab,span) in enumerate(groups):
+            gf=(group_fills[gi] if group_fills else head_fill)
+            for q in range(span): colg[c0+q]=gf
+            cell=tb.cell(0,c0); setc(cell,lab,{},'c' if lab else 'l',head_size,True,'white',gf); _cell_border(cell,'FFFFFF' if lab else gf,bool(lab),12700,left=(C['bg'],50800) if c0 in block_starts else None)
             if span>1: cell.merge(tb.cell(0,c0+span-1))
             c0+=span
     for c,hv in enumerate(header_row):
-        cell=tb.cell(H0-1,c); setc(cell,hv,{},align[c] if c else 'l',head_size,True,'white',head_fill if not groups else C['teal2']); _cell_border(cell,C['teal'],False)
+        cell=tb.cell(H0-1,c); setc(cell,hv,{},align[c] if c else 'l',head_size,True,'white',colg[c] if groups else head_fill); _cell_border(cell,colg[c] if groups else C['teal'],False,left=(C['bg'],50800) if c in block_starts else None)
     for r,row in enumerate(rows,H0):
         last=bold_last and r==nr-1
         for c,v in enumerate(row):
             o={}
             if isinstance(v,tuple): v,o=v
-            fill=o.get('fill') or ('E4EEEC' if last else ('F7FAF9' if (zebra and r%2==0) else 'FFFFFF'))
+            fill=o.get('fill') or (col_tint[c] if col_tint and col_tint[c] else None) or ('E4EEEC' if last else ('F7FAF9' if (zebra and r%2==0) else 'FFFFFF'))
             cell=tb.cell(r,c); setc(cell,v,o,o.get('align',align[c]),o.get('size',size),o.get('bold',last or (first_bold and c==0)),o.get('color','ink'),fill)
-            _cell_border(cell)
+            _cell_border(cell,left=(C['bg'],50800) if c in block_starts else None)
     return gs
 
 def tone(v,good,watch=None,hi=True):
@@ -195,3 +199,10 @@ def point_colors(ch,series_idx,colors):
     s=ch.plots[0].series[series_idx]
     for i,c in enumerate(colors):
         pt=s.points[i]; pt.format.fill.solid(); pt.format.fill.fore_color.rgb=rgb(c)
+
+
+def blink(sl,shape,dur=600):
+    """PowerPoint emphasis animation: the shape fades in and out repeatedly, starting when the slide opens."""
+    sid=shape.shape_id
+    xml=f'''<p:timing xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="5" presetID="35" presetClass="emph" presetSubtype="0" repeatCount="indefinite" fill="hold" nodeType="afterEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="6" dur="{dur}" autoRev="1"/><p:tgtEl><p:spTgt spid="{sid}"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>'''
+    sl._element.append(etree.fromstring(xml))

@@ -108,9 +108,12 @@ import datetime as _dt
 rc = json.load(open(os.path.join(HERE, 'maps', 'recent_cases.json')))
 kc = rc['1']; kall = sorted([c for c in cf if c['d'] == 1], key=lambda c: _dt.datetime.strptime(c['onset'], '%d-%m-%Y'), reverse=True)
 mon = lambda s: _dt.datetime.strptime(s, '%d-%m-%Y').strftime('%-d %b %Y')
-sl = dk.slide(); header(dk, sl, 'Most recent polio case: Karak district', f"Confirmed WPV1, UC {kc['ucn'].title()}, tehsil {kc['teh'].title()}, onset {mon(kc['onset'])}", 2, source='Source: EOC confirmed and compatible case list and UC boundaries. RI = routine immunization OPV doses; SIA = doses received in campaigns. Orange spot = earlier polio-compatible case.')
-ih = 5.3; iw = ih
+sl = dk.slide(); header(dk, sl, 'Most recent polio case: Karak district', f"Confirmed WPV1, UC {kc['ucn'].title()}, tehsil {kc['teh'].title()}, onset {mon(kc['onset'])}", 2, source='Source: EOC confirmed and compatible case list and UC boundaries. RI = routine immunization OPV doses; SIA = doses received in campaigns. Blinking red spot = the 2026 case; smaller spots = earlier cases (orange = polio-compatible).')
+km = json.load(open(os.path.join(HERE, 'maps', 'karak_case.json')))
+ih = 5.3; iw = ih * km['ratio']
 sl.shapes.add_picture(os.path.join(HERE, 'maps', 'karak_case.png'), Inches(0.5), Inches(1.28), Inches(iw), Inches(ih))
+dot = rect(sl, 0.5 + km['px'] * iw - 0.15, 1.28 + km['py'] * ih - 0.15, 0.3, 0.3, C['fail'], 'white', shape=MSO_SHAPE.OVAL, lw=2.25)
+blink(sl, dot)
 cx = 0.5 + iw + 0.25; cw = W - cx - 0.48
 card(sl, cx, 1.28, cw, 2.75, 'white'); rect(sl, cx, 1.28, 0.09, 2.75, C['fail'])
 text(sl, cx + 0.25, 1.36, cw - 2.0, 0.4, f"{kc['ucn'].title()} UC, {kc['teh'].title()}", 17, True, 'teal')
@@ -183,10 +186,14 @@ def tgrid(sl, y, spec, row_h=0.34, size=10):
                 v = fn(i, k)
                 if not isinstance(v, tuple): v = (v, {})
                 o = dict(v[1])
-                if i == 5: o['bold'] = True; o.setdefault('fill', 'E4EEEC')
+                if i == 5: o['bold'] = True
                 r.append((v[0], o))
         rows.append(r)
-    return table(sl, 0.5, y, 12.35, hdr, rows, [2.35, 1.15] + [0.735] * 12, row_h=row_h, head_h=0.34, size=size, head_size=9, align=['l', 'c'] + ['c'] * 12, zebra=False, groups=groups)
+    mix = lambda h, t=0.9: '%02X%02X%02X' % tuple(int(int(C.get(h, h)[i:i + 2], 16) * (1 - t) + 255 * t) for i in (0, 2, 4))
+    GC = [C['teal2'], C['blue'], C['violet'], C['sepia'], C['watch'], C['teal']]
+    tint = [None, None] + [mix(GC[i], 0.88) for i in range(6) for _ in (0, 1)]
+    return table(sl, 0.5, y, 12.35, hdr, rows, [2.35, 1.15] + [0.735] * 12, row_h=row_h, head_h=0.34, size=size, head_size=9, align=['l', 'c'] + ['c'] * 12, zebra=False, groups=groups, block_starts={2 + 2 * i for i in range(6)}, col_tint=tint, group_fills=[C['teal']] + GC)
+
 sl = dk.slide(); header(dk, sl, f'Last two campaigns: coverage, {S1} and {S2}', 'Children covered as a share of the target; each district shows both campaigns', 4, source='Source: control room data entered by UC. Same-day coverage = recorded missed children covered on the day. UCs below 40% are counted among UCs with missed children recorded.')
 tgrid(sl, 1.28, [
     ('UCs', '', lambda i, k: nf(CC[k][i]['n'])),

@@ -40,22 +40,54 @@ fig.savefig(os.path.join(HERE,'maps','recent_cases.png'),facecolor='white');
 print((max(xs)-min(xs)+.04)/(max(ys)-min(ys)+.04))
 json.dump({str(k):v for k,v in recent.items()},open(os.path.join(HERE,'maps','recent_cases.json'),'w'))
 
-# ---- Karak only map: the most recent Karak case, with earlier Karak cases for context
-fig,ax=plt.subplots(figsize=(6.0,6.0),dpi=200); xs=[];ys=[]
+# ---- Karak only map: UC names, neighbouring district boundaries, all earlier Karak cases (2026 case is a blinking shape added in build.py)
 kc=[c for c in cf if c['d']==1]; kr=recent[1]
+kx=[];ky=[]
+for di,teh,name,rings in g['uc']:
+    if di==1:
+        for r in rings:
+            for x,y in r: kx.append(x*k); ky.append(y)
+mg=0.06
+xmin,xmax,ymin,ymax=min(kx)-mg,max(kx)+mg,min(ky)-mg,max(ky)+mg
+fig=plt.figure(figsize=(7.0,7.0*(ymax-ymin)/(xmax-xmin)),dpi=200); ax=fig.add_axes([0,0,1,1])
+def cen(r):
+    a=0;cx=0;cy=0
+    for (x0,y0),(x1,y1) in zip(r,r[1:]+r[:1]):
+        f=x0*y1-x1*y0; a+=f; cx+=(x0+x1)*f; cy+=(y0+y1)*f
+    return (cx/(3*a),cy/(3*a),abs(a)/2) if a else (r[0][0],r[0][1],0)
+norm=lambda t:t.upper().replace(' ','').replace('.','')
+dcol={0:'#DCE8F2',1:'#E5DAF0',2:'#DDEBD8',3:'#F3E6CC',4:'#F3DADF'}
+for dist in [0,2,3,4,1]:
+    ucs=[u for u in g['uc'] if u[0]==dist]
+    for di,teh,name,rings in ucs:
+        for r in rings: ax.add_patch(Polygon([(x*k,y) for x,y in r],closed=True,fc='none',ec='#6F7F7C',lw=2.6,zorder=1))
+    for di,teh,name,rings in ucs:
+        hit=(dist==1 and norm(name)==norm(kr['ucn']))
+        fc='#F2C9C4' if hit else (dcol[dist] if dist==1 else '#EEF1F0')
+        for r in rings: ax.add_patch(Polygon([(x*k,y) for x,y in r],closed=True,fc=fc,ec='white',lw=0.8,zorder=2))
+import matplotlib.patheffects as pe
+halo=[pe.withStroke(linewidth=2.4,foreground='white')]
 for di,teh,name,rings in g['uc']:
     if di!=1: continue
-    hit=(name.upper().replace(' ','').replace('.','')==kr['ucn'].upper().replace(' ','').replace('.',''))
-    for r in rings:
-        pts=[(x*k,y) for x,y in r]; xs+=[p[0] for p in pts]; ys+=[p[1] for p in pts]
-        ax.add_patch(Polygon(pts,closed=True,fc='#F2C9C4' if hit else '#E5DAF0',ec='white',lw=1.0))
+    r=max(rings,key=lambda r:cen(r)[2]); cx_,cy_,_=cen(r)
+    hit=norm(name)==norm(kr['ucn'])
+    ax.text(cx_*k,cy_+(0.022 if (hit or norm(name)=='JATTAISMAEELKHEL') else 0),name.split('(')[0].strip().title(),ha='center',va='center',fontsize=8.4 if not hit else 10.5,fontweight='bold' if hit else 'normal',color='#7B241C' if hit else '#2E3F3C',path_effects=halo,zorder=6,wrap=False)
+for dist,(nm,px,py) in {0:('Hangu',.42,.9),2:('Kohat',.12,.86)}.items():
+    pts=[p for u in g['uc'] if u[0]==dist for r in u[3] for p in r]
+for dist,nm in ((0,'HANGU'),(2,'KOHAT')):
+    pts=[(x*k,y) for u in g['uc'] if u[0]==dist for r in u[3] for x,y in r if xmin<x*k<xmax and ymin<y<ymax]
+    if pts: ax.text(sum(p[0] for p in pts)/len(pts),sum(p[1] for p in pts)/len(pts),nm,ha='center',va='center',fontsize=19,fontweight='bold',color='#8D9B98',alpha=.8,zorder=3)
 for c in kc:
-    if c is kr or c['ucn']==kr['ucn']: continue
-    ax.scatter([c['x']*k],[c['y']],s=190,marker='o',fc='#E67E22' if c['cls']!='WPV1' else '#C0392B',ec='white',lw=1.6,zorder=4,alpha=.85)
-    ax.text(c['x']*k,c['y'],str(c['year'])[2:],ha='center',va='center',color='white',fontsize=6.5,fontweight='bold',zorder=5)
-ax.scatter([kr['x']*k],[kr['y']],s=900,marker='o',fc='#C0392B',ec='white',lw=3,zorder=6)
-ax.text(kr['x']*k,kr['y'],str(kr['year'])[2:],ha='center',va='center',color='white',fontsize=13,fontweight='bold',zorder=7)
-ax.annotate('S.G. Khel UC',(kr['x']*k,kr['y']),xytext=(kr['x']*k-0.2,kr['y']-0.07),fontsize=12,fontweight='bold',color='#7B241C',arrowprops=dict(arrowstyle='-',color='#7B241C'),zorder=8)
-ax.set_xlim(min(xs)-.02,max(xs)+.02); ax.set_ylim(min(ys)-.07,max(ys)+.02); ax.set_aspect('equal'); ax.axis('off'); plt.subplots_adjust(0,0,1,1)
+    if c is kr: continue
+    ax.scatter([c['x']*k],[c['y']],s=90,marker='o',fc='#C0392B' if c['cls']=='WPV1' else '#E67E22',ec='white',lw=1.6,zorder=7)
+ax.set_xlim(xmin,xmax); ax.set_ylim(ymin,ymax); ax.axis('off')
+# legend (the 2026 case is drawn on the slide and blinks)
+lx,ly=xmin+0.01*(xmax-xmin),ymin+0.03*(ymax-ymin)
+ax.add_patch(plt.Rectangle((xmin+(xmax-xmin)*.6,ymin),(xmax-xmin)*.4,(ymax-ymin)*.17,fc='white',ec='#D5DEDC',lw=1,zorder=8,alpha=.95))
+for j,(col,lab) in enumerate((('#C0392B','Earlier WPV1 case'),('#E67E22','Polio-compatible case'),('none','2026 case (blinking spot)'))):
+    yy=ymin+(ymax-ymin)*(0.125-0.045*j)
+    ax.scatter([xmin+(xmax-xmin)*.63],[yy],s=110 if col!='none' else 150,marker='o',fc=col if col!='none' else 'white',ec='#C0392B' if col=='none' else 'white',lw=2.2 if col=='none' else 1,zorder=9)
+    ax.text(xmin+(xmax-xmin)*.66,yy,lab,va='center',fontsize=10.5,color='#2E3F3C',zorder=9)
 fig.savefig(os.path.join(HERE,'maps','karak_case.png'),facecolor='white')
-print('karak',(max(xs)-min(xs)+.04)/(max(ys)-min(ys)+.04))
+json.dump({'xmin':xmin,'xmax':xmax,'ymin':ymin,'ymax':ymax,'px':(kr['x']*k-xmin)/(xmax-xmin),'py':(ymax-kr['y'])/(ymax-ymin),'ratio':(xmax-xmin)/(ymax-ymin)},open(os.path.join(HERE,'maps','karak_case.json'),'w'))
+print('karak ok',(xmax-xmin)/(ymax-ymin))
