@@ -1,6 +1,6 @@
 """Build the Divisional Task Force Meeting deck from dtf_data.json (see extract.py).
 Usage (repo root):  python3 tools/dtf/extract.py && python3 tools/dtf/build.py
-Writes tools/dtf/out/Divisional_Task_Force_Meeting.pptx and decks/ALL_dtf.pptx.txt (the file the dashboard button downloads).
+Writes tools/dtf/out/Divisional_Task_Force_Meeting.pptx and decks/ALL_dtf.pptx (the file the dashboard button downloads).
 """
 import json, os, sys, base64, datetime
 sys.path.insert(0, os.path.dirname(__file__))
@@ -493,6 +493,6 @@ for k, (S, iu) in enumerate(((S1, iu1), (S2, iu2))):
 
 os.makedirs(os.path.join(HERE, 'out'), exist_ok=True)
 out = os.path.join(HERE, 'out', 'Divisional_Task_Force_Meeting.pptx'); dk.save(out)
-open(os.path.join(ROOT, 'decks', 'ALL_dtf.pptx.txt'), 'w').write(base64.b64encode(open(out, 'rb').read()).decode())
+open(os.path.join(ROOT, 'decks', 'ALL_dtf.pptx'), 'wb').write(open(out, 'rb').read())
 print('saved', out, dk.n, 'slides')
 

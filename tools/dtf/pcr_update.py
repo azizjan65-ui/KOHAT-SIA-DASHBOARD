@@ -14,7 +14,7 @@ def sub(sh, a, b):
             if a in r.text: r.text = r.text.replace(a, b); n += 1
     return n
 def do(path):
-    p = Presentation(io.BytesIO(base64.b64decode(open(path).read())))
+    p = Presentation(path)
     name = os.path.basename(path); m = re.match(r'(\w+?)_pcrc?_', name); area = m.group(1)
     if any('NID Dec 2026 pre-campaign readiness' in sh.text_frame.text for sh in p.slides[-6].shapes if sh.has_text_frame) if len(p.slides) > 8 else False: return 'skip'
     s0 = p.slides[0]
@@ -47,7 +47,7 @@ def do(path):
         st(g[1], '6'); st(g[2], 'NID Dec 2026 pre-campaign readiness'); st(g[3], 'NEAP readiness, AIC and team trainings, MPQA and its issues, before the next campaign')
     n = len(p.slides._sldIdLst)
     ready.section(p, area, footer or f'{area.title()} · {NEW}', n + 1)
-    buf = io.BytesIO(); p.save(buf); open(path, 'w').write(base64.b64encode(buf.getvalue()).decode()); return len(p.slides._sldIdLst)
+    p.save(path); return len(p.slides._sldIdLst)
 if __name__ == '__main__':
-    fs = sorted(glob.glob(os.path.join(ROOT, 'decks', '*_pcr*_*.pptx.txt'))) if len(sys.argv) < 2 else sys.argv[1:]
+    fs = sorted(glob.glob(os.path.join(ROOT, 'decks', '*_pcr*_*.pptx'))) if len(sys.argv) < 2 else sys.argv[1:]
     for f in fs: print(os.path.basename(f), do(f), flush=True)
