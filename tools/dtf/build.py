@@ -209,18 +209,20 @@ callout(sl, 8.0, 4.5, 4.85, 2.2, [[(f'Division coverage moved from {pc(a1["cov"]
 def mcf(i, k): a = CC[k][i]; return a['cm'] / a['rm'] if a['rm'] else None
 def stt(i, k): a = CC[k][i]; return SMX[k][i]['sm'] / a['tg'] if a['tg'] else None
 def str_(i, k): a = CC[k][i]; return SMX[k][i]['sm'] / a['rm'] if a['rm'] else None
-sl = dk.slide(); header(dk, sl, f'Last two campaigns: missed children, {S1} and {S2}', 'Missed children recorded, covered later, and still missed; each district shows both campaigns', 4, source='Covered missed = recorded missed children covered on the same day or on the catch-up day. Still missed = recorded missed not covered. Source: control room data.')
+sl = dk.slide(); header(dk, sl, f'Last two campaigns: missed children, {S1} and {S2}', 'Missed children recorded, covered later, and still missed; each district shows both campaigns', 4, source='Covered missed = recorded missed children covered on the same day or on the catch-up day. Still missed = recorded missed not covered. Leftover = leftover children recorded / not yet covered. Source: control room data.')
 tgrid(sl, 1.28, [
     ('Missed children recorded', '', lambda i, k: nf(CC[k][i]['rm'])),
     ('Covered missed children', '', lambda i, k: nf(CC[k][i]['cm'])),
     ('Covered missed %', '95% or more', lambda i, k: (pc(mcf(i, k)), tone(mcf(i, k), .95, .9)) if mcf(i, k) is not None else '–'),
     ('Still missed against target', '0.75% or less', lambda i, k: (pc(stt(i, k), 2), tone(stt(i, k), .0075, .01, hi=False)) if stt(i, k) is not None else '–'),
-    ('Still missed against recorded', '5% or less', lambda i, k: (pc(str_(i, k)), tone(str_(i, k), .05, .1, hi=False)) if str_(i, k) is not None else '–')], row_h=0.38)
-card(sl, 0.5, 4.2, 7.3, 2.5); card_title(sl, 0.5, 4.2, 7.3, 'Missed children covered the same day (benchmark 40%)')
-bar_chart(sl, 0.55, 4.65, 7.2, 2.0, NN, [(S1, [x['sd'] for x in c1]), (S2, [x['sd'] for x in c2])], [C['grey'], C['teal2']], fmt='0%', vmin=0, vmax=0.8, major=0.2, lsize=8.5, gap=40, overlap=-5, font=9)
+    ('Still missed against recorded', '5% or less', lambda i, k: (pc(str_(i, k)), tone(str_(i, k), .05, .1, hi=False)) if str_(i, k) is not None else '–'),
+    ('Recorded leftover', '', lambda i, k: nf(SMX[k][i]['lor'])),
+    ('Still leftover', '', lambda i, k: nf(SMX[k][i]['lo']))], row_h=0.335)
+card(sl, 0.5, 4.5, 7.3, 2.2); card_title(sl, 0.5, 4.5, 7.3, 'Missed children covered the same day (benchmark 40%)')
+bar_chart(sl, 0.55, 4.93, 7.2, 1.75, NN, [(S1, [x['sd'] for x in c1]), (S2, [x['sd'] for x in c2])], [C['grey'], C['teal2']], fmt='0%', vmin=0, vmax=0.8, major=0.2, lsize=8.5, gap=40, overlap=-5, font=9)
 b1, b2 = sm1[5]['sm'], sm2[5]['sm']
 mc1 = a1['cm'] / a1['rm']; mc2 = a2['cm'] / a2['rm']
-callout(sl, 8.0, 4.2, 4.85, 2.5, [[(f'In {S2}, {nf(a2["rm"])} children were recorded missed and {pc(mc2)} were covered (benchmark 95%; {pc(mc1)} in {S1}). Still missed: {nf(b2)} children, {pc(b2/a2["tg"],2)} of the target (benchmark 0.75% or less) and {pc(b2/a2["rm"])} of recorded missed (benchmark 5% or less). {S1}: {nf(b1)}.', {'size': 12})]], 'Key message')
+callout(sl, 8.0, 4.5, 4.85, 2.2, [[(f'In {S2}, {nf(a2["rm"])} children were recorded missed and {pc(mc2)} were covered (benchmark 95%; {pc(mc1)} in {S1}). Still missed: {nf(b2)} children, {pc(b2/a2["tg"],2)} of the target (benchmark 0.75% or less) and {pc(b2/a2["rm"])} of recorded missed (benchmark 5% or less). {S1}: {nf(b1)}. Leftover: {nf(sm2[5]["lor"])} recorded in {S2} ({nf(sm1[5]["lor"])} in {S1}); still leftover {nf(sm2[5]["lo"])} ({nf(sm1[5]["lo"])} in {S1}).', {'size': 11})]], 'Key message')
 
 # ------------------------------------------------------------------ 11 ICM
 sl = dk.slide(); header(dk, sl, f'Last two campaigns: ICM, {S1} and {S2}', 'Independent campaign monitoring; each district shows both campaigns', 4, source='Recall = children vaccinated (by recall) ÷ children seen. FM seen = finger-marked ÷ children checked. NT = No Team (team did not visit); TVBMC = Team Visited but Missed the Child. Areas by UC: see backup slides.')

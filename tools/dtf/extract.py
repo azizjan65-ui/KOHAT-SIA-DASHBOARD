@@ -23,7 +23,7 @@ o.lqFail={};LAST2.forEach(r=>{o.lqFail[r]=UC.filter(x=>x.r===r&&x.lq&&x.lq!=='Pa
 /* LQAS missed-children reasons, still-missed and UC lists */
 const sumk=(rows,k)=>rows.reduce((a,x)=>a+(x[k]||0),0);
 o.lqm={};LAST2.forEach(r=>{o.lqm[r]=grp.map(([n,f])=>{const z=UC.filter(x=>x.r===r&&f(x)&&x.lq);return {nm:n,lots:z.length,lm:sumk(z,'lm'),l1:sumk(z,'l1'),l2:sumk(z,'l2'),l3:sumk(z,'l3'),l4:sumk(z,'l4'),l5:sumk(z,'l5'),l6:sumk(z,'l6')}})});
-o.sm={};LAST2.forEach(r=>{o.sm[r]=grp.map(([n,f])=>{const z=UC.filter(x=>x.r===r&&f(x));return {nm:n,sm:sumk(z,'sm'),stref:sumk(z,'stref'),lo:sumk(z,'lo')}})});
+o.sm={};LAST2.forEach(r=>{o.sm[r]=grp.map(([n,f])=>{const z=UC.filter(x=>x.r===r&&f(x));return {nm:n,sm:sumk(z,'sm'),stref:sumk(z,'stref'),lo:sumk(z,'lo'),lor:sumk(z,'lor')}})});
 o.icmUC={};LAST2.forEach(r=>{o.icmUC[r]=UC.filter(x=>x.r===r&&((x.pa||0)>0||(x.ma||0)>0)).map(x=>({d:x.d,t:x.t,u:x.u,pa:x.pa||0,ma:x.ma||0,tv:x.tv||0,nt:x.nt||0}))});
 o.lowUC={};LAST2.forEach(r=>{o.lowUC[r]=UC.filter(x=>x.r===r&&x.cov!=null&&x.cov<.95).sort((a,b)=>a.cov-b.cov).map(x=>({d:x.d,t:x.t,u:x.u,tg:x.tg,cv:x.cv,cov:x.cov,sd:x.sd}))});
 o.lowSD={};LAST2.forEach(r=>{o.lowSD[r]=UC.filter(x=>x.r===r&&x.sd!=null&&x.rm>0&&Math.round(x.sd*100)<40).length});
