@@ -254,7 +254,7 @@ def icm_map(area, camps, kind, data):
             cc = find(x)
             if cc is None: continue
             spots.setdefault((x['d'], x['u']), (cc, x['u'], []))[2].append((x[key], ci))
-    base = 170 if area != 'ALL' else 100
+    base = 170 if area != 'ALL' else 150
     dx = (max(xs) - min(xs)) * (0.034 if area != 'ALL' else 0.026)
     def size(v): return base * (0.8 + 0.42 * v) if v <= 5 else base * (0.8 + 0.42 * 5) * (v / 5) ** 0.9
     for (cc, u, lst) in spots.values():
