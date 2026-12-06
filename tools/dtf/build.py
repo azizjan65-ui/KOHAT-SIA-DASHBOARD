@@ -167,7 +167,7 @@ get = lambda k: next(x for x in PD['rows'] if x.get('k') == k)['v']
 lhw = get('# LHWs in District'); inv = get('# LHWs Involved in SIAs'); noepi = get('# UCs without EPI Center')
 lowl = min(range(len(cols) - 1), key=lambda i: num(inv[i]) / num(lhw[i]))
 VAC = [f"{x['k'].strip()} in {cols[i]}" for x in PD['rows'] if x.get('k') in ('DPO (District Polio Officer)', 'DSC', 'NSTOP Officer') for i in range(len(cols) - 1) if x['v'][i] in ('–', '')]
-callout(sl, 9.7, 1.28, 3.15, 5.2, [[(f"{num(lhw[-1]):,.0f} LHWs work in the Division and {num(inv[-1]):,.0f} ({num(inv[-1])/num(lhw[-1])*100:.0f}%) are involved in SIAs.", {'size': 11.5})], [(f"Lowest LHW involvement: {cols[lowl]} ({num(inv[lowl])/num(lhw[lowl])*100:.0f}%).", {'size': 11.5})], [(f"{noepi[-1]} UCs have no EPI centre: " + ', '.join(f"{cols[i]} {noepi[i]}" for i in range(len(cols) - 1) if noepi[i] not in ('0', '')) + '.', {'size': 11.5})], [(('Posts shown as vacant: ' + '; '.join(VAC) + '.') if VAC else 'DPO, DSC and NSTOP officer posts are filled in every district.', {'size': 11.5})]], 'Key points', 'teal', size=11.5)
+callout(sl, 9.7, 1.28, 3.15, 5.2, [[(f"{num(lhw[-1]):,.0f} LHWs work in the Division and {num(inv[-1]):,.0f} ({num(inv[-1])/num(lhw[-1])*100:.0f}%) are involved in SIAs.", {'size': 12})], [(f"Lowest LHW involvement: {cols[lowl]} ({num(inv[lowl])/num(lhw[lowl])*100:.0f}%).", {'size': 12})], [(f"{noepi[-1]} UCs have no EPI centre: " + ', '.join(f"{cols[i]} {noepi[i]}" for i in range(len(cols) - 1) if noepi[i] not in ('0', '')) + '.', {'size': 12})], [(('Posts shown as vacant: ' + '; '.join(VAC) + '.') if VAC else 'DPO, DSC and NSTOP officer posts are filled in every district.', {'size': 12})]], 'Key points', 'teal', size=12)
 
 # ------------------------------------------------------------------ 9 coverage (districts across, campaigns under each)
 c1 = d['cov'][L1]; c2 = d['cov'][L2]; CC = [c1, c2]
@@ -189,7 +189,7 @@ def tgrid(sl, y, spec, row_h=0.34, size=10):
                 if i == 5: o['bold'] = True
                 r.append((v[0], o))
         rows.append(r)
-    return table(sl, 0.5, y, 12.35, hdr, rows, [2.35, 1.15] + [0.735] * 12, row_h=row_h, head_h=0.34, size=size, head_size=9, align=['l', 'c'] + ['c'] * 12, zebra=False, groups=groups, block_box=[(2 + 2 * i, 3 + 2 * i) for i in range(6)], group_fills=[C['teal']] * 7)
+    return table(sl, 0.5, y, 12.35, hdr, rows, [2.6, 1.0] + [0.73] * 12, row_h=row_h, head_h=0.34, size=size, head_size=9.5, floor=10, align=['l', 'c'] + ['c'] * 12, zebra=False, groups=groups, block_box=[(2 + 2 * i, 3 + 2 * i) for i in range(6)], group_fills=[C['teal']] * 7)
 
 sl = dk.slide(); header(dk, sl, f'Last two campaigns: coverage, {S1} and {S2}', 'Children covered as a share of the target; each district shows both campaigns', 4, source='Source: control room data entered by UC. Same-day coverage = recorded missed children covered on the day. UCs below 40% are counted among UCs with missed children recorded.')
 tgrid(sl, 1.28, [
@@ -198,7 +198,7 @@ tgrid(sl, 1.28, [
     ('Children covered', '', lambda i, k: nf(CC[k][i]['cv'])),
     ('Coverage', '95% or more', lambda i, k: (pc(CC[k][i]['cov']), tone(CC[k][i]['cov'], .95, .9))),
     ('UCs below 95% coverage', '0', lambda i, k: (str(CC[k][i]['low95']), tone(CC[k][i]['low95'], 0, hi=False))),
-    ('UCs below 40% same-day coverage', '0', lambda i, k: (str(CC[k][i]['low40']), tone(CC[k][i]['low40'], 0, hi=False)))])
+    ('UCs below 40% same-day', '0', lambda i, k: (str(CC[k][i]['low40']), tone(CC[k][i]['low40'], 0, hi=False)))])
 card(sl, 0.5, 4.5, 7.3, 2.2); card_title(sl, 0.5, 4.5, 7.3, 'Coverage by district (benchmark 95%)')
 bar_chart(sl, 0.55, 4.95, 7.2, 1.75, NN, [(S1, [x['cov'] for x in c1]), (S2, [x['cov'] for x in c2])], [C['grey'], C['teal2']], fmt='0.0%', vmin=0.9, vmax=1.0, major=0.05, lsize=8.5, gap=40, overlap=-5, font=9)
 a1, a2 = c1[-1], c2[-1]
@@ -212,7 +212,7 @@ def str_(i, k): a = CC[k][i]; return SMX[k][i]['sm'] / a['rm'] if a['rm'] else N
 sl = dk.slide(); header(dk, sl, f'Last two campaigns: missed children, {S1} and {S2}', 'Missed children recorded, covered later, and still missed; each district shows both campaigns', 4, source='Covered missed = recorded missed children covered on the same day or on the catch-up day. Still missed = recorded missed not covered. Source: control room data.')
 tgrid(sl, 1.28, [
     ('Missed children recorded', '', lambda i, k: nf(CC[k][i]['rm'])),
-    ('Covered missed (same day + catch-up)', '', lambda i, k: nf(CC[k][i]['cm'])),
+    ('Covered missed children', '', lambda i, k: nf(CC[k][i]['cm'])),
     ('Covered missed %', '95% or more', lambda i, k: (pc(mcf(i, k)), tone(mcf(i, k), .95, .9)) if mcf(i, k) is not None else '–'),
     ('Still missed against target', '0.75% or less', lambda i, k: (pc(stt(i, k), 2), tone(stt(i, k), .0075, .01, hi=False)) if stt(i, k) is not None else '–'),
     ('Still missed against recorded', '5% or less', lambda i, k: (pc(str_(i, k)), tone(str_(i, k), .05, .1, hi=False)) if str_(i, k) is not None else '–')], row_h=0.38)
@@ -230,15 +230,15 @@ tgrid(sl, 1.28, [
     ('Recall', '90% or more', lambda i, k: (pc(IC[k][i]['rec']), tone(IC[k][i]['rec'], .9, .85))),
     ('FM seen', '95% or more', lambda i, k: (pc(IC[k][i]['fmp']), tone(IC[k][i]['fmp'], .95, .9))),
     ('NT (team did not visit)', '0', lambda i, k: nf(IC[k][i]['nt'])),
-    ('TVBMC (team visited, missed child)', '0', lambda i, k: nf(IC[k][i]['tv'])),
+    ('TVBMC (visited, missed child)', '0', lambda i, k: nf(IC[k][i]['tv'])),
     ('Poorly covered areas', '0', lambda i, k: nf(IC[k][i]['poor'])),
     ('Missed areas', '0', lambda i, k: nf(IC[k][i]['miss']))], row_h=0.33)
 j1, j2 = i1[5], i2[5]
 for k_, (ttl, key, bm, x0) in enumerate((('ICM recall', 'rec', 'Benchmark 90%', 0.5), ('Finger mark seen', 'fmp', 'Benchmark 95%', 4.65))):
     card(sl, x0, 4.75, 4.0, 1.95); card_title(sl, x0, 4.75, 4.0, f'{ttl} ({bm.lower()})')
-    bar_chart(sl, x0 + 0.05, 5.12, 3.9, 1.55, NN, [(S1, [x[key] for x in i1]), (S2, [x[key] for x in i2])], [C['grey'], C['teal2']], fmt='0%', vmin=0.7, vmax=1.0, major=0.1, lsize=7.5, gap=35, overlap=-5, font=8)
+    bar_chart(sl, x0 + 0.05, 5.12, 3.9, 1.55, NN, [(S1, [x[key] for x in i1]), (S2, [x[key] for x in i2])], [C['grey'], C['teal2']], labels=False, fmt='0%', vmin=0.7, vmax=1.0, major=0.1, lsize=7.5, gap=35, overlap=-5, font=8)
 lowr = [NN[i] for i in range(5) if i2[i]['rec'] is not None and i2[i]['rec'] < .9]
-callout(sl, 8.8, 4.75, 4.05, 1.95, [[(f'Division recall {pc(j1["rec"])} in {S1} and {pc(j2["rec"])} in {S2}; FM seen {pc(j2["fmp"])}.' + (f' Recall below 90%: {", ".join(lowr)}.' if lowr else ' Recall is above 90% everywhere.') + f' {S2}: {nf(j2["nt"])} children not visited (NT), {nf(j2["tv"])} missed by a visiting team (TVBMC).', {'size': 11.5})]], 'Key message')
+callout(sl, 8.8, 4.75, 4.05, 1.95, [[(f'Division recall {pc(j1["rec"])} in {S1} and {pc(j2["rec"])} in {S2}; FM seen {pc(j2["fmp"])}.' + (f' Recall below 90%: {", ".join(lowr)}.' if lowr else ' Recall is above 90% everywhere.') + f' {S2}: {nf(j2["nt"])} children not visited (NT), {nf(j2["tv"])} missed by a visiting team (TVBMC).', {'size': 12})]], 'Key message')
 
 # ------------------------------------------------------------------ 12 LQAS
 m1 = d['ms'][L1]; m2 = d['ms'][L2]
@@ -327,12 +327,12 @@ DORD = ['Hangu', 'Karak', 'Kohat', 'Kurram']
 sl = dk.slide(); header(dk, sl, 'Environmental surveillance: monthly results, 2024 to 2026', 'Result of each monthly sample, by district and year', 6, source='Source: National ES results file. WPV1 and cVDPV in red; Sabin-like (SL) and NPEV in green and teal; NVI = no virus isolated; n/c = not collected; blank = month not yet reported.')
 def cellfor(v):
     if not v: return ('', {'fill': 'FFFFFF'})
-    if 'WPV1' in v or 'VDPV' in v: return (v, {'fill': C['fail'], 'color': 'white', 'bold': True, 'size': 8.5})
-    if v.startswith('Not'): return ('n/c', {'fill': 'E7ECEB', 'color': 'muted', 'size': 8.5})
-    if v == 'NVI': return ('NVI', {'fill': 'E7ECEB', 'color': 'muted', 'size': 8.5})
-    if 'SL' in v and 'NPEV' in v: return (v, {'fill': '9AD6B8', 'color': 'ink', 'size': 8.5})
-    if 'NPEV' in v: return (v, {'fill': 'BFE5DC', 'color': 'ink', 'size': 8.5})
-    return (v, {'fill': C['pass_s'], 'color': 'ink', 'size': 8.5})
+    if 'WPV1' in v or 'VDPV' in v: return (v, {'fill': C['fail'], 'color': 'white', 'bold': True, 'size': 9})
+    if v.startswith('Not'): return ('n/c', {'fill': 'E7ECEB', 'color': 'muted', 'size': 9})
+    if v == 'NVI': return ('NVI', {'fill': 'E7ECEB', 'color': 'muted', 'size': 9})
+    if 'SL' in v and 'NPEV' in v: return (v, {'fill': '9AD6B8', 'color': 'ink', 'size': 9})
+    if 'NPEV' in v: return (v, {'fill': 'BFE5DC', 'color': 'ink', 'size': 9})
+    return (v, {'fill': C['pass_s'], 'color': 'ink', 'size': 9})
 byk = {}
 for r in mt[1:]:
     site, yr = r[0].rsplit(' - ', 1); byk[(yr, site_dist[site])] = r[1:]
@@ -343,7 +343,7 @@ for yi, yr in enumerate(['2024', '2025', '2026']):
         rows.append([(yr if k == 0 else '', {'bold': True, 'fill': YC[yr], 'color': 'white', 'align': 'c', 'size': 18}), (dn, {'bold': True})] + [cellfor(x) for x in v])
     if yi < 2:
         spac.append(len(rows) + 1); rows.append([(' ', {'fill': C['bg'], 'size': 1})] * 14)
-gs = table(sl, 0.5, 1.25, 12.35, ['Year', 'District'] + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], rows, [0.8, 1.05] + [0.84] * 12, row_h=0.36, head_h=0.34, size=8.5, head_size=10, zebra=False)
+gs = table(sl, 0.5, 1.25, 12.35, ['Year', 'District'] + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], rows, [0.7, 1.0] + [0.87] * 12, row_h=0.36, head_h=0.34, size=9, head_size=10.5, zebra=False, floor=9)
 tb = gs.table
 for r in spac: tb.rows[r].height = Inches(0.1)
 for st in (1, 6, 11): tb.cell(st, 0).merge(tb.cell(st + 3, 0))
@@ -362,7 +362,7 @@ for k, lab, grp, b in RIND:
         v = rd[j]['v'][i]; r.append((pc(v, 0) if v is not None else '–', tone(v, b - 1e-9) if v is not None else {}))
     r.insert(1, (f'{b*100:.0f}%', {'fill': C['mint'], 'color': 'teal', 'bold': True}))
     rows.append([(grp, {'color': 'teal', 'bold': True, 'size': 9.5, 'fill': C['mint']})] + r)
-table(sl, 0.5, 1.28, 8.6, ['Group', 'Requirement', 'Benchmark'] + NN, rows, [1.25, 2.9, 0.9] + [0.75] * 6, row_h=0.375, head_h=0.4, size=10.5, head_size=10, zebra=False, align=['l', 'l'] + ['c'] * 7, first_bold=True)
+table(sl, 0.5, 1.28, 8.6, ['Group', 'Requirement', 'Benchmark'] + NN, rows, [1.2, 2.75, 1.05] + [0.75] * 6, row_h=0.375, head_h=0.4, size=10.5, head_size=10, zebra=False, align=['l', 'l'] + ['c'] * 7, first_bold=True)
 v = lambda k: rd[5]['v'][K.index(k)]
 tt_low = sorted(range(5), key=lambda i: rd[i]['v'][K.index('team')])[:3]
 g_ok = [N[i] for i in range(5) if rd[i]['v'][K.index('govt')] >= .8]; f_low = [N[i] for i in range(5) if rd[i]['v'][K.index('female')] < .8]
@@ -421,7 +421,7 @@ for s_, r in zip(MPS, MP):
 table(sl, 0.5, 4.3, 8.0, ['Division', 'UCs assessed (pass / int / fail)', 'Micro plan score', 'Desk review score', 'Field validation score'], rows, [1.3, 2.2, 1.5, 1.5, 1.6], row_h=0.36, head_h=0.5, size=10.5, head_size=9.5, zebra=False)
 low = d['mpqLowR'][d['CAMP']]
 lowtxt = ', '.join(f"{x['u'].title()} ({x['d'].title()}, {x['mp']:.1f})" for x in sorted(low, key=lambda x: x['mp'])) if low else 'none'
-callout(sl, 8.7, 4.3, 4.15, 2.3, [[(f'{CS}: {mr[d["CAMP"]][5]["pass"]} of {mr[d["CAMP"]][5]["n_uc"]} UCs assessed so far passed. Below 90: {lowtxt}.', {'size': 11})]], 'UCs to improve', 'gold', size=11)
+callout(sl, 8.7, 4.3, 4.15, 2.3, [[(f'{CS}: {mr[d["CAMP"]][5]["pass"]} of {mr[d["CAMP"]][5]["n_uc"]} UCs assessed so far passed. Below 90: {lowtxt}.', {'size': 12})]], 'UCs to improve', 'gold', size=12)
 
 # ------------------------------------------------------------------ 19b MPQA issues
 low = sorted(d['mpqLowR'][d['CAMP']], key=lambda x: x['mp']); lab = d['mpqi']
@@ -437,7 +437,7 @@ point_colors(ch, 0, [C['teal2'] if c[1] == 'Desk' else C['gold'] for c in cnt])
 rows = [[x['u'].title(), N[D.index(x['d'])], (f"{x['mp']:.1f}", tone(x['mp'], 90, 70)), f"{x['ds']:.0f}", (f"{x['fv']:.0f}", tone(x['fv'], 90, 80))] for x in low]
 table(sl, 8.7, 1.28, 4.15, ['UC', 'District', 'Score', 'Desk', 'Field'], rows, [1.4, 0.8, 0.65, 0.6, 0.6], row_h=0.34, head_h=0.38, size=10, head_size=9.5, align=['l', 'l', 'c', 'c', 'c'], zebra=False)
 dsk = [c for c in cnt if c[1] == 'Desk']; fld = [c for c in cnt if c[1] == 'Field']
-callout(sl, 8.7, 1.28 + 0.38 + 0.34 * len(low) + 0.2, 4.15, 5.3 - (0.38 + 0.34 * len(low) + 0.2), [[(f"Most common: {cnt[0][0].lower()} ({cnt[0][2]} of {len(low)} UCs)" + (f"; {cnt[1][0].lower()} ({cnt[1][2]})" if len(cnt) > 1 else '') + '.', {'size': 11})], [(f"Field validation is the weaker part: average field score {sum(x['fv'] for x in low)/len(low):.0f} against desk review {sum(x['ds'] for x in low)/len(low):.0f}." if sum(x['fv'] for x in low) < sum(x['ds'] for x in low) else f"Desk review is the weaker part: average desk score {sum(x['ds'] for x in low)/len(low):.0f} against field validation {sum(x['fv'] for x in low)/len(low):.0f}.", {'size': 11})]], 'Reasons in brief', 'gold', size=11)
+callout(sl, 8.7, 1.28 + 0.38 + 0.34 * len(low) + 0.2, 4.15, 5.3 - (0.38 + 0.34 * len(low) + 0.2), [[(f"Most common: {cnt[0][0].lower()} ({cnt[0][2]} of {len(low)} UCs)" + (f"; {cnt[1][0].lower()} ({cnt[1][2]})" if len(cnt) > 1 else '') + '.', {'size': 12})], [(f"Field validation is the weaker part: average field score {sum(x['fv'] for x in low)/len(low):.0f} against desk review {sum(x['ds'] for x in low)/len(low):.0f}." if sum(x['fv'] for x in low) < sum(x['ds'] for x in low) else f"Desk review is the weaker part: average desk score {sum(x['ds'] for x in low)/len(low):.0f} against field validation {sum(x['fv'] for x in low)/len(low):.0f}.", {'size': 12})]], 'Reasons in brief', 'gold', size=12)
 
 
 # ------------------------------------------------------------------ 18 actions

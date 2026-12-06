@@ -73,7 +73,7 @@ def header(d,sl,title,sub=None,num=None,sec=None,source=None):
     rect(sl,0,H-0.38,W,0.38,C['white']); rect(sl,0,H-0.38,W,0.012,C['line'])
     text(sl,0.5,H-0.36,9,0.34,d.footer,9.5,False,'muted',anchor='m')
     text(sl,W-1.5,H-0.36,1.0,0.34,str(d.n),10.5,True,'teal',align='r',anchor='m')
-    if source: text(sl,0.5,H-0.66,W-1.0,0.26,source,9,False,'muted',italic=True,anchor='m')
+    if source: text(sl,0.5,H-0.68,W-1.0,0.3,source,10,False,'muted',italic=True,anchor='m')
 
 def callout(sl,x,y,w,h,body,title='Key message',color='gold',size=13):
     bg={'gold':C['gold_s'],'fail':C['fail_s'],'pass':C['pass_s'],'teal':C['mint']}[color]
@@ -88,7 +88,7 @@ def card(sl,x,y,w,h,fill='white',line='line'):
 
 def card_title(sl,x,y,w,t,sub=None):
     text(sl,x+0.18,y+0.1,w-0.36,0.32,t,14,True,'teal')
-    if sub: text(sl,x+0.18,y+0.4,w-0.36,0.28,sub,10.5,False,'muted')
+    if sub: text(sl,x+0.18,y+0.4,w-0.36,0.28,sub,11,False,'muted')
 
 def kpi(sl,x,y,w,h,value,label,sub=None,color='teal',tone=None):
     fill={'pass':C['pass_s'],'fail':C['fail_s'],'watch':C['watch_s']}.get(tone,'FFFFFF')
@@ -98,7 +98,7 @@ def kpi(sl,x,y,w,h,value,label,sub=None,color='teal',tone=None):
     vs=min(30,max(18,int(w*13))) 
     text(sl,x+0.1,y+0.14,w-0.2,h*0.5,value,vs,True,vc,align='c',anchor='m')
     text(sl,x+0.1,y+h*0.58,w-0.2,0.3,label,11,True,'ink',align='c',anchor='t')
-    if sub: text(sl,x+0.1,y+h*0.58+0.24,w-0.2,h*0.42-0.3,sub,9.5,False,'muted',align='c',anchor='t')
+    if sub: text(sl,x+0.1,y+h*0.58+0.24,w-0.2,h*0.42-0.3,sub,10.5,False,'muted',align='c',anchor='t')
 
 def _cell_border(cell,color=C['line'],bottom=True,w=6350,left=None,right=None,top=None,bot=None):
     tcPr=cell._tc.get_or_add_tcPr()
@@ -118,7 +118,8 @@ def _cell_border(cell,color=C['line'],bottom=True,w=6350,left=None,right=None,to
     fills=[e for e in tcPr if e.tag in (qn('a:solidFill'),qn('a:noFill'))]
     for f in fills: tcPr.remove(f); tcPr.append(f)
 
-def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_size=10.5,fmt=None,align=None,head_fill='teal',zebra=True,bold_last=False,first_bold=True,groups=None,block_starts=(),col_tint=None,group_fills=None,block_box=None,box_color='0B3C3A',box_w=28575):
+def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_size=10.5,fmt=None,align=None,head_fill='teal',zebra=True,bold_last=False,first_bold=True,groups=None,block_starts=(),col_tint=None,group_fills=None,block_box=None,box_color='0B3C3A',box_w=28575,floor=11):
+    size=max(size,floor); head_size=max(head_size,floor-0.5)
     """rows: list of lists of str or (str,{fill,color,bold}) ; widths relative."""
     H0=2 if groups else 1
     nr=len(rows)+H0; nc=len(header_row); tot=sum(widths)
@@ -158,7 +159,9 @@ def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_si
             gf=(group_fills[gi] if group_fills else head_fill)
             for q in range(span): colg[c0+q]=gf
             cell=tb.cell(0,c0); setc(cell,lab,{},'c' if lab else 'l',head_size,True,'white',gf); _cell_border(cell,'FFFFFF' if lab else gf,bool(lab),12700,**({**sides(0,c0),'right':sides(0,c0+span-1)['right']} if block_box else {'left':(C['bg'],50800) if c0 in block_starts else None}))
-            if span>1: cell.merge(tb.cell(0,c0+span-1))
+            if span>1:
+                for q in range(1,span): _cell_border(tb.cell(0,c0+q),'FFFFFF' if lab else gf,bool(lab),12700,**sides(0,c0+q))
+                cell.merge(tb.cell(0,c0+span-1))
             c0+=span
     for c,hv in enumerate(header_row):
         cell=tb.cell(H0-1,c); setc(cell,hv,{},align[c] if c else 'l',head_size,True,'white',colg[c] if groups else head_fill); _cell_border(cell,colg[c] if groups else C['teal'],False,**(sides(H0-1,c) if block_box else {'left':(C['bg'],50800) if c in block_starts else None}))
@@ -168,7 +171,7 @@ def table(sl,x,y,w,header_row,rows,widths,row_h=0.34,head_h=0.42,size=11,head_si
             o={}
             if isinstance(v,tuple): v,o=v
             fill=o.get('fill') or (col_tint[c] if col_tint and col_tint[c] else None) or ('E4EEEC' if last else ('F7FAF9' if (zebra and r%2==0) else 'FFFFFF'))
-            cell=tb.cell(r,c); setc(cell,v,o,o.get('align',align[c]),o.get('size',size),o.get('bold',last or (first_bold and c==0)),o.get('color','ink'),fill)
+            cell=tb.cell(r,c); setc(cell,v,o,o.get('align',align[c]),max(o.get('size',size),floor),o.get('bold',last or (first_bold and c==0)),o.get('color','ink'),fill)
             _cell_border(cell,**(sides(r,c) if block_box else {'left':(C['bg'],50800) if c in block_starts else None}))
     return gs
 
@@ -181,6 +184,7 @@ def tone(v,good,watch=None,hi=True):
     return {'fill':C['fail_s'],'color':C['fail'],'bold':True}
 
 def bar_chart(sl,x,y,w,h,cats,series,colors,kind='col',stacked=False,fmt='0%',vmin=None,vmax=None,major=None,legend=True,labels=True,lsize=10,gap=55,overlap=None,font=11,label_color=None,title=None):
+    lsize=max(lsize,10); font=max(font,10)
     cd=CategoryChartData(); cd.categories=cats
     for n,v in series: cd.add_series(n,v)
     t={('col',False):XL_CHART_TYPE.COLUMN_CLUSTERED,('col',True):XL_CHART_TYPE.COLUMN_STACKED,('bar',False):XL_CHART_TYPE.BAR_CLUSTERED,('bar',True):XL_CHART_TYPE.BAR_STACKED}[(kind,stacked)]
