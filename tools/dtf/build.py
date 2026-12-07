@@ -1,3 +1,4 @@
+from pptx.dml.color import RGBColor
 """Build the Divisional Task Force Meeting deck from dtf_data.json (see extract.py).
 Usage (repo root):  python3 tools/dtf/extract.py && python3 tools/dtf/build.py
 Writes tools/dtf/out/Divisional_Task_Force_Meeting.pptx and decks/ALL_dtf.pptx.txt (the file the dashboard button downloads).
@@ -257,12 +258,17 @@ tgrid(sl, 1.28, [
     ('FM seen', '95% or more', lambda i, k: (pc(IC[k][i]['fmp']), tone(IC[k][i]['fmp'], .95, .9))),
     ('NT (team did not visit)', '0', lambda i, k: nf(IC[k][i]['nt'])),
     ('TVBMC (visited, missed child)', '0', lambda i, k: nf(IC[k][i]['tv'])),
-    ('Poorly covered areas', '0', lambda i, k: nf(IC[k][i]['poor'])),
-    ('Missed areas', '0', lambda i, k: nf(IC[k][i]['miss']))], row_h=0.33)
+    ('Poorly covered areas', '0', lambda i, k: (nf(IC[k][i]['poor']), tone(IC[k][i]['poor'], 0, hi=False))),
+    ('Missed areas', '0', lambda i, k: (nf(IC[k][i]['miss']), tone(IC[k][i]['miss'], 0, hi=False)))], row_h=0.33)
 j1, j2 = i1[5], i2[5]
 for k_, (ttl, key, bm, x0) in enumerate((('ICM recall', 'rec', 'Benchmark 90%', 0.5), ('Finger mark seen', 'fmp', 'Benchmark 95%', 4.65))):
     card(sl, x0, 4.75, 4.0, 1.95); card_title(sl, x0, 4.75, 4.0, f'{ttl} ({bm.lower()})')
-    bar_chart(sl, x0 + 0.05, 5.12, 3.9, 1.55, NN, [(S1, [x[key] for x in i1]), (S2, [x[key] for x in i2])], [C['grey'], C['teal2']], labels=False, fmt='0%', vmin=0.7, vmax=1.0, major=0.1, lsize=7.5, gap=35, overlap=-5, font=8)
+    bmv = .9 if key == 'rec' else .95
+    ch_ = bar_chart(sl, x0 + 0.05, 5.12, 3.9, 1.55, NN, [(S1, [x[key] for x in i1]), (S2, [x[key] for x in i2])], [C['grey'], C['teal2']], labels=True, fmt='0%', vmin=0.7, vmax=1.05, major=0.1, lsize=9, gap=25, overlap=-5, font=9)
+    for si, (rowsx, red) in enumerate(((i1, 'E9A9A1'), (i2, C['fail']))):
+        for pi, x in enumerate(rowsx):
+            if x[key] is not None and x[key] < bmv:
+                pt = ch_.plots[0].series[si].points[pi]; pt.format.fill.solid(); pt.format.fill.fore_color.rgb = RGBColor.from_string(red)
 lowr = [NN[i] for i in range(5) if i2[i]['rec'] is not None and i2[i]['rec'] < .9]
 callout(sl, 8.8, 4.75, 4.05, 1.95, [[(f'Division recall {pc(j1["rec"])} in {S1} and {pc(j2["rec"])} in {S2}; FM seen {pc(j2["fmp"])}.' + (f' Recall below 90%: {", ".join(lowr)}.' if lowr else ' Recall is above 90% everywhere.') + f' {S2}: {nf(j2["nt"])} children not visited (NT), {nf(j2["tv"])} missed by a visiting team (TVBMC).', {'size': 12})]], 'Key message')
 
