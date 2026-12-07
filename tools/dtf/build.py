@@ -197,6 +197,7 @@ tgrid(sl, 1.28, [
     ('Target children', '', lambda i, k: nf(CC[k][i]['tg'])),
     ('Children covered', '', lambda i, k: nf(CC[k][i]['cv'])),
     ('Coverage', '95% or more', lambda i, k: (pc(CC[k][i]['cov']), tone(CC[k][i]['cov'], .95, .9))),
+    ('Same-day coverage of missed children', '40% or more', lambda i, k: ((pc(CC[k][i]['cm'] / CC[k][i]['rm']), tone(CC[k][i]['cm'] / CC[k][i]['rm'], .4, .3)) if CC[k][i]['rm'] else ('-', {}))),
     ('UCs below 95% coverage', '0', lambda i, k: (str(CC[k][i]['low95']), tone(CC[k][i]['low95'], 0, hi=False))),
     ('UCs below 40% same-day', '0', lambda i, k: (str(CC[k][i]['low40']), tone(CC[k][i]['low40'], 0, hi=False)))])
 card(sl, 0.5, 4.5, 7.3, 2.2); card_title(sl, 0.5, 4.5, 7.3, 'Coverage by district (benchmark 95%)')
