@@ -296,8 +296,8 @@ card(sl, 8.0, 1.28, 4.85, 3.2); card_title(sl, 8.0, 1.28, 4.85, 'Children with a
 bar_chart(sl, 8.05, 1.95, 4.75, 2.5, NN, [(S1, [1 - mf(x) if mf(x) is not None else 0 for x in m1]), (S2, [1 - mf(x) if mf(x) is not None else 0 for x in m2])], [C['grey'], C['teal2']], fmt='0%', vmin=0.8, vmax=1.0, major=0.05, lsize=8.5, gap=40, overlap=-5, font=9)
 MR = [('Team did not visit', 'nov'), ('Team missed child', 'tmc'), ('Child away', 'away'), ('Refused', 'ref'), ('Other', 'oth')]
 t1, t2 = m1[5], m2[5]
-rows = [[nm, nf(t1[k]), pc(t1[k] / t1['miss'], 0) if t1['miss'] else '–', nf(t2[k]), pc(t2[k] / t2['miss'], 0) if t2['miss'] else '–'] for nm, k in MR] + [['Total without a finger mark', nf(t1['miss']), '100%', nf(t2['miss']), '100%']]
-table(sl, 0.5, 4.4, 7.3, ['Why the child was not marked', f'{S1} children', f'{S1} share', f'{S2} children', f'{S2} share'], rows, [2.7, 1.1, 1.0, 1.1, 1.0], row_h=0.275, head_h=0.36, size=10.5, head_size=9.5, bold_last=True)
+rows = [[nm] + [f'{m1[i][k]} → {m2[i][k]}' for i in range(6)] for nm, k in MR] + [['Total without a finger mark'] + [f'{m1[i]["miss"]} → {m2[i]["miss"]}' for i in range(6)]]
+table(sl, 0.5, 4.4, 7.3, [f'Children not marked\n{S1} → {S2}'] + NN, rows, [2.2] + [0.85] * 6, row_h=0.275, head_h=0.44, size=10.5, head_size=9.5, bold_last=True, align=['l'] + ['c'] * 6)
 top = max(MR, key=lambda x: t2[x[1]])
 callout(sl, 8.0, 4.65, 4.85, 1.85, [[(f'{S2}: {pc(1-mf(t2))} of {nf(t2["chk"])} children checked had a finger mark; {nf(t2["miss"])} did not ({pc(mf(t2))}, against {pc(mf(t1))} in {S1}). The most common reason was "{top[0].lower()}" ({nf(t2[top[1]])} children).', {'size': 12})]], 'Key message')
 
