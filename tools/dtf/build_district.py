@@ -199,7 +199,7 @@ def build(DIST):
     # ---- LQAS and market survey
     lq = {L: [x for x in ucs[L] if x.get('lq')] for L in LR}
     ms = {L: next((x for x in d['ms'][L] if x['nm'] == DIST), None) for L in LR}
-    sl = dk.slide(); header(dk, sl, 'Post campaign activities: LQAS and market survey', f'{NAME}, {S1} and {S2}', 4, source='LQAS: one lot per sampled UC (pass, intermediate, fail); benchmark every lot passes. Market survey has no programme benchmark; the working benchmark is 5% or less of children checked without a finger mark. Source: LQAS and market survey data.')
+    sl = dk.slide(); header(dk, sl, 'Post campaign activities: LQAS and market survey', f'{NAME}, {S1} and {S2}', 4, source='LQAS: one lot per sampled UC (pass, intermediate, fail); benchmark every lot passes. Market survey has no programme benchmark; the working benchmark is 95% or more of children checked with a finger mark. Source: LQAS and market survey data.')
     card(sl, 0.5, 1.28, 6.5, 5.2); card_title(sl, 0.5, 1.28, 6.5, 'LQAS lots', 'Result by campaign and UCs that did not pass')
     y = 1.9
     for L in LR:
@@ -215,9 +215,9 @@ def build(DIST):
     for L in LR:
         m_ = ms[L]
         if m_ and m_['chk']:
-            r_ = m_['miss'] / m_['chk']; rws.append([L.replace(' 2026', ''), nf(m_['sites']), nf(m_['chk']), nf(m_['miss']), (pc(r_, 1), tone(r_, .05, .1, hi=False))])
+            r_ = m_['miss'] / m_['chk']; rws.append([L.replace(' 2026', ''), nf(m_['sites']), nf(m_['chk']), nf(m_['miss']), (pc(1 - r_, 1), tone(1 - r_, .95, .9))])
         else: rws.append([L.replace(' 2026', ''), '–', '–', '–', '–'])
-    table(sl, 7.4, 1.95, 5.25, ['Campaign', 'Sites', 'Checked', 'No finger mark', 'Share'], rws, [1.2, 0.7, 0.9, 1.3, 0.9], row_h=0.4, head_h=0.45, size=11, zebra=False)
+    table(sl, 7.4, 1.95, 5.25, ['Campaign', 'Sites', 'Checked', 'No finger mark', 'FM marked %'], rws, [1.2, 0.7, 0.9, 1.3, 0.9], row_h=0.4, head_h=0.45, size=11, zebra=False)
     m2 = ms[L2]
     if m2 and m2['chk']:
         rs = sorted([('Team did not visit', m2['nov']), ('Team missed child', m2['tmc']), ('Child away', m2['away']), ('Refused', m2['ref']), ('Other', m2['oth'])], key=lambda x: -x[1])

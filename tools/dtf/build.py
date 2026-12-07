@@ -282,15 +282,15 @@ for S, x in fl:
 table(sl, 0.5, 3.85, 12.35, ['Campaign', 'UC not passed', 'District', 'Result', 'Missed children', 'Child away', 'Refused', 'Team missed child', 'Team did not visit', 'Newborn', 'Newly arrived', 'Main reason'], rows, [0.9, 1.3, 0.8, 1.0, 0.8, 0.7, 0.7, 0.85, 0.85, 0.7, 0.8, 1.7], row_h=0.34, head_h=0.5, size=10, head_size=9, align=['l', 'l', 'l', 'c', 'c', 'c', 'c', 'c', 'c', 'c', 'c', 'l'], zebra=False)
 
 # ------------------------------------------------------------------ 13 market survey
-sl = dk.slide(); header(dk, sl, 'Post campaign activities: market survey', f'Children checked for a finger mark at markets, health facilities and other sites, {S1} and {S2}', 4, source='Market survey has no programme benchmark; the working benchmark used here is 5% or less of children checked without a finger mark (watch 5 to 10%, above 10% fails). Source: market survey data.')
+sl = dk.slide(); header(dk, sl, 'Post campaign activities: market survey', f'Children checked for a finger mark at markets, health facilities and other sites, {S1} and {S2}', 4, source='Market survey has no programme benchmark; the working benchmark used here is 95% or more of children checked with a finger mark (watch 90 to 95%, below 90% fails). Source: market survey data.')
 mf = lambda a: a['miss'] / a['chk'] if a['chk'] else None
-rows = [[BF('Working benchmark'), BF(''), BF(''), BF('5% or less'), BF(''), BF(''), BF('5% or less')]]
+rows = [[BF('Working benchmark'), BF(''), BF(''), BF('95% or more'), BF(''), BF(''), BF('95% or more')]]
 for i in range(6):
     a, b = m1[i], m2[i]
-    cells = [NN[i], nf(a['chk']), nf(a['miss']), (pc(mf(a)), tone(mf(a), .05, .1, hi=False)) if mf(a) is not None else '–', nf(b['chk']), nf(b['miss']), (pc(mf(b)), tone(mf(b), .05, .1, hi=False)) if mf(b) is not None else '–']
+    cells = [NN[i], nf(a['chk']), nf(a['miss']), (pc(1 - mf(a)), tone(1 - mf(a), .95, .9)) if mf(a) is not None else '–', nf(b['chk']), nf(b['miss']), (pc(1 - mf(b)), tone(1 - mf(b), .95, .9)) if mf(b) is not None else '–']
     if i == 5: cells = [(x[0], {**x[1], 'fill': x[1].get('fill') or 'E4EEEC', 'bold': True}) if isinstance(x, tuple) else (x, DIVF) for x in cells]
     rows.append(cells)
-table(sl, 0.5, 1.28, 7.3, ['District', f'{S1}\nChecked', f'{S1}\nNo mark', f'{S1}\nNo mark %', f'{S2}\nChecked', f'{S2}\nNo mark', f'{S2}\nNo mark %'], rows, [1.5, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95], row_h=0.32, head_h=0.55, size=10.5, head_size=9.5, zebra=False)
+table(sl, 0.5, 1.28, 7.3, ['District', f'{S1}\nChecked', f'{S1}\nNo mark', f'{S1}\nFM marked %', f'{S2}\nChecked', f'{S2}\nNo mark', f'{S2}\nFM marked %'], rows, [1.5, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95], row_h=0.32, head_h=0.55, size=10.5, head_size=9.5, zebra=False)
 card(sl, 8.0, 1.28, 4.85, 3.2); card_title(sl, 8.0, 1.28, 4.85, 'Children with a finger mark', 'Marked ÷ checked')
 bar_chart(sl, 8.05, 1.95, 4.75, 2.5, NN, [(S1, [1 - mf(x) if mf(x) is not None else 0 for x in m1]), (S2, [1 - mf(x) if mf(x) is not None else 0 for x in m2])], [C['grey'], C['teal2']], fmt='0%', vmin=0.8, vmax=1.0, major=0.05, lsize=8.5, gap=40, overlap=-5, font=9)
 MR = [('Team did not visit', 'nov'), ('Team missed child', 'tmc'), ('Child away', 'away'), ('Refused', 'ref'), ('Other', 'oth')]
