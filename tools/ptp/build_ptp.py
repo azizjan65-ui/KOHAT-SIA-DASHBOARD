@@ -20,11 +20,14 @@ x = d[d.y >= 2025]
 for (y, di, sid), p in x.groupby(['y', 'District', 'Site_ID']):
     r = p.iloc[-1]
     posts.append([int(y), di, r.Tehsil, r.UC, r.PostName, r.PostType, r.PostLocation, r.PostDuration, r.SecurityRisk, r.PostStatus, len(p), int(p.Coverage.sum()), int(p.ExpChildrenDay.sum()), int(p.ZeroDose.sum()), int(p.no_of_refusals.sum()), int(p.new_born_vaccination.sum()), int(p.OPVUsed.sum()), int(p.OPVReturned.sum()), p.dt.min().strftime('%Y-%m-%d'), p.dt.max().strftime('%Y-%m-%d')])
-days = []
 dd = d[d.y >= 2025].assign(ds=lambda z: z.dt.dt.strftime('%Y-%m-%d'))
-for (dt, di), p in dd.groupby(['ds', 'District']):
-    days.append([dt, di, int(p.Site_ID.nunique()), int(p.Coverage.sum()), int(p.ExpChildrenDay.sum()), int(p.ZeroDose.sum()), int(p.no_of_refusals.sum()), int(p.new_born_vaccination.sum()), int(p.OPVUsed.sum()), int(p.OPVReturned.sum())])
-ptp = {'ym': ym, 'posts': posts, 'day': days, 'upto': d.dt.max().strftime('%Y-%m-%d')}
+sites = []; sidx = {}
+for sid, p in dd.groupby('Site_ID'):
+    r = p.sort_values('dt').iloc[-1]; sidx[sid] = len(sites); sites.append([r.District, r.PostName, r.PostType, r.Tehsil])
+days = []
+for (dt, sid), p in dd.groupby(['ds', 'Site_ID']):
+    days.append([dt, sidx[sid], int(p.Coverage.sum()), int(p.ExpChildrenDay.sum()), int(p.ZeroDose.sum()), int(p.no_of_refusals.sum()), int(p.new_born_vaccination.sum()), int(p.OPVUsed.sum()), int(p.OPVReturned.sum())])
+ptp = {'ym': ym, 'posts': posts, 'sites': sites, 'day': days, 'upto': d.dt.max().strftime('%Y-%m-%d')}
 raw = open(idx).read(); i = raw.index('const DATA=') + 11
 D, end = json.JSONDecoder().raw_decode(raw[i:])
 D['ptp'] = ptp
