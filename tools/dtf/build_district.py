@@ -240,7 +240,9 @@ def build(DIST):
                 row.append(v if kx in (1, 2, 11) else (v, tone(pnum(v), bm[kx - 1])))
             if r[0].upper() == DIST: mine = r; rws.insert(0, row)
             else: rws.append(row)
-    table(sl, 0.5, 1.28, 12.35, hdr, [bench] + rws, [1.5, 0.8, 0.9, 0.95, 0.95, 0.85, 1.0, 1.05, 1.1, 0.8, 0.95, 1.0], row_h=0.45, head_h=0.55, size=12, head_size=10.5)
+    KEEP = [0, 1, 3, 4, 5, 6, 7, 8, 9, 10]  # drop NPAFP cases and Specimens columns
+    pk = lambda r: [r[i] for i in KEEP]
+    table(sl, 0.5, 1.28, 12.35, pk(hdr), [pk(bench)] + [pk(r) for r in rws], [1.9, 1.1, 1.15, 1.2, 1.0, 1.2, 1.3, 1.4, 1.0, 1.1], row_h=0.45, head_h=0.55, size=12, head_size=10.5)
     low = []
     if mine:
         if pnum(mine[7]) < 80: low.append(f'notification within 7 days {mine[7]}')

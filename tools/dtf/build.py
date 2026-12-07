@@ -316,7 +316,9 @@ for r in tb[1:]:
             row.append((v, tone(val, b)))
     rows.append(row)
 bench = [('Benchmark', {'bold': True, 'color': 'teal', 'fill': C['mint']}), ('', {'fill': C['mint']}), ('', {'fill': C['mint']})] + [(t, {'fill': C['mint'], 'color': 'teal', 'bold': True}) for t in ['3 or more', '1.6 or more', '1 or more', '80% or more', '80% or more', '90% or more', '10% or more', '3% or more']] + [('', {'fill': C['mint']})]
-table(sl, 0.5, 1.28, 12.35, hdr, [bench] + rows, [1.5, 0.8, 0.9, 0.95, 0.95, 0.85, 1.0, 1.05, 1.1, 0.8, 0.95, 1.0], row_h=0.375, head_h=0.55, size=12, head_size=10.5, bold_last=True)
+KEEP = [0, 1, 3, 4, 5, 6, 7, 8, 9, 10]  # drop NPAFP cases and Specimens columns
+pk = lambda r: [r[i] for i in KEEP]
+table(sl, 0.5, 1.28, 12.35, pk(hdr), [pk(bench)] + [pk(r) for r in rows], [1.9, 1.1, 1.15, 1.2, 1.0, 1.2, 1.3, 1.4, 1.0, 1.1], row_h=0.375, head_h=0.55, size=12, head_size=10.5, bold_last=True)
 card(sl, 0.5, 4.7, 6.3, 1.9); card_title(sl, 0.5, 4.7, 6.3, 'Kohat Division, trend by year')
 trows = [[r[i] for i in (0, 1, 2, 5, 6, 7)] for r in trend[1:]]
 table(sl, 0.65, 5.15, 6.0, ['Year', 'AFP cases', 'NPAFP rate', 'Stool adequacy', 'Notified ≤7 d', 'Investigated ≤48 h'], trows, [1.5, 0.9, 0.9, 1.1, 1.1, 1.3], row_h=0.3, head_h=0.34, size=10.5, head_size=9.5)
