@@ -59,15 +59,15 @@ dcol={0:'#DCE8F2',1:'#E5DAF0',2:'#DDEBD8',3:'#F3E6CC',4:'#F3DADF'}
 for dist in [0,2,3,4,1]:
     ucs=[u for u in g['uc'] if u[0]==dist]
     for di,teh,name,rings in ucs:
-        for r in rings: ax.add_patch(Polygon([(x*k,y) for x,y in r],closed=True,fc='none',ec='#6F7F7C',lw=2.6,zorder=1))
+        for r in rings: ax.add_patch(Polygon([(x*k,y) for x,y in r],closed=True,fc='none',ec='#6F7F7C',lw=2.6 if dist==1 else 0,zorder=1))
     for di,teh,name,rings in ucs:
         hit=(dist==1 and norm(name)==norm(kr['ucn']))
         fc='#F2C9C4' if hit else (dcol[dist] if dist==1 else '#EEF1F0')
-        for r in rings: ax.add_patch(Polygon([(x*k,y) for x,y in r],closed=True,fc=fc,ec='white',lw=0.8,zorder=2))
+        for r in rings: ax.add_patch(Polygon([(x*k,y) for x,y in r],closed=True,fc=fc,ec='white' if dist==1 else fc,lw=0.8,zorder=2))
 import matplotlib.patheffects as pe
 from shapely.geometry import Polygon as SP
 from shapely.ops import unary_union
-for dist in range(5):
+for dist in (1,):
     polys=[SP([(x*k,y) for x,y in r]).buffer(0) for u in g['uc'] if u[0]==dist for r in u[3]]
     un=unary_union([p.buffer(0.0008) for p in polys]).buffer(-0.0008)
     for pg in (un.geoms if hasattr(un,'geoms') else [un]):
