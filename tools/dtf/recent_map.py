@@ -65,6 +65,13 @@ for dist in [0,2,3,4,1]:
         fc='#F2C9C4' if hit else (dcol[dist] if dist==1 else '#EEF1F0')
         for r in rings: ax.add_patch(Polygon([(x*k,y) for x,y in r],closed=True,fc=fc,ec='white',lw=0.8,zorder=2))
 import matplotlib.patheffects as pe
+from shapely.geometry import Polygon as SP
+from shapely.ops import unary_union
+for dist in range(5):
+    polys=[SP([(x*k,y) for x,y in r]).buffer(0) for u in g['uc'] if u[0]==dist for r in u[3]]
+    un=unary_union([p.buffer(0.0008) for p in polys]).buffer(-0.0008)
+    for pg in (un.geoms if hasattr(un,'geoms') else [un]):
+        ax.plot(*pg.exterior.xy,color='#4F605D',lw=2.6 if dist==1 else 1.8,zorder=4,solid_joinstyle='round')
 halo=[pe.withStroke(linewidth=2.4,foreground='white')]
 for di,teh,name,rings in g['uc']:
     if di!=1: continue
