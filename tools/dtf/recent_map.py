@@ -47,7 +47,7 @@ for di,teh,name,rings in g['uc']:
         for r in rings:
             for x,y in r: kx.append(x*k); ky.append(y)
 mg=0.06
-xmin,xmax,ymin,ymax=min(kx)-mg,max(kx)+mg,min(ky)-mg,max(ky)+mg
+xmin,xmax,ymin,ymax=min(kx)-mg,max(kx)+mg,min(ky)-mg-0.07,max(ky)+mg
 fig=plt.figure(figsize=(7.0,7.0*(ymax-ymin)/(xmax-xmin)),dpi=200); ax=fig.add_axes([0,0,1,1])
 def cen(r):
     a=0;cx=0;cy=0
@@ -76,6 +76,9 @@ for dist,(nm,px,py) in {0:('Hangu',.42,.9),2:('Kohat',.12,.86)}.items():
 for dist,nm in ((0,'HANGU'),(2,'KOHAT')):
     pts=[(x*k,y) for u in g['uc'] if u[0]==dist for r in u[3] for x,y in r if xmin<x*k<xmax and ymin<y<ymax]
     if pts: ax.text(sum(p[0] for p in pts)/len(pts),sum(p[1] for p in pts)/len(pts),nm,ha='center',va='center',fontsize=19,fontweight='bold',color='#8D9B98',alpha=.8,zorder=3)
+W_,H_=xmax-xmin,ymax-ymin
+for nm,fx,fy in (('BANNU',.075,.44),('LAKKI MARWAT',.40,.10),('MIANWALI\n(Punjab)',.82,.30)):
+    ax.text(xmin+W_*fx,ymin+H_*fy,nm,ha='center',va='center',fontsize=15,fontweight='bold',color='#8D9B98',alpha=.8,zorder=3,linespacing=1.0)
 for c in kc:
     if c is kr: continue
     ax.scatter([c['x']*k],[c['y']],s=90,marker='o',fc='#C0392B' if c['cls']=='WPV1' else '#E67E22',ec='white',lw=1.6,zorder=7)
