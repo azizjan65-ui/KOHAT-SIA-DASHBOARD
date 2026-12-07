@@ -10,7 +10,9 @@ if tt_path.lower().endswith('.zip'):
 p = os.path.join(ROOT, 'index.html'); s = open(p, encoding='utf-8').read(); i = s.find('const DATA=') + 11
 D, j = json.JSONDecoder().raw_decode(s[i:]); assert json.dumps(D, separators=(',', ':'), ensure_ascii=False) == s[i:i + j]
 # ---- MPQA: reported UCs only (as for earlier campaigns)
-new = [x for x in mpqa_ingest.rows(mp_path, CAMP) if x['mp'] is not None]
+allr = mpqa_ingest.rows(mp_path, CAMP); new = [x for x in allr if x['mp'] is not None]
+D['mpqn'] = [x for x in D['mpqn'] if x['r'] != CAMP] + [{'r': CAMP, 'k': x['k'], 'd': x['d'], 't': x['t'], 'u': x['u']} for x in allr if x['mp'] is None]
+print('MPQA planned', len(allr), 'of which not reported', sum(1 for x in allr if x['mp'] is None))
 pk = {x['k'] for x in D['prof'] if x['r'] == CAMP}; miss = [x['k'] for x in new if x['k'] not in pk]
 print('MPQA rows', len(new), 'previously', sum(1 for x in D['mpq'] if x['r'] == CAMP), 'not in NEAP profile:', miss)
 D['mpq'] = [x for x in D['mpq'] if x['r'] != CAMP] + new

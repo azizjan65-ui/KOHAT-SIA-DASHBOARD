@@ -374,18 +374,19 @@ def build(DIST):
     for r in (L1, L2, CAMP):
         z = mp[r]; p = sum(1 for x in z if res(x) == 'Pass'); i_ = sum(1 for x in z if res(x) == 'Intermediate'); f = len(z) - p - i_; av = lambda k: sum(x[k] for x in z) / len(z) if z else None
         rws.append([r.replace(' 2026', ''), nf(len(z)), (f'{p}', {'bold': True}), f'{i_}', (f'{f}', tone(f, 0, hi=False)) if z else '–', (f"{av('mp'):.1f}", tone(av('mp'), 90, 80)) if z else '–', (f"{av('ds'):.1f}", tone(av('ds'), 90, 80)) if z else '–', (f"{av('fv'):.1f}", tone(av('fv'), 90, 80)) if z else '–'])
-    table(sl, 0.5, 1.28, 8.6, ['Campaign', 'UCs assessed', 'Pass', 'Intermediate', 'Fail', 'Micro plan score', 'Desk review score', 'Field validation score'], rws, [1.2, 0.9, 0.7, 1.0, 0.7, 1.05, 1.05, 1.1], row_h=0.4, head_h=0.55, size=11, head_size=9.5, zebra=False)
+    table(sl, 0.5, 1.28, 8.6, ['Campaign', 'MPQAs reported', 'Pass', 'Intermediate', 'Fail', 'Micro plan score', 'Desk review score', 'Field validation score'], rws, [1.2, 0.9, 0.7, 1.0, 0.7, 1.05, 1.05, 1.1], row_h=0.4, head_h=0.55, size=11, head_size=9.5, zebra=False)
     cur = sorted(mp[CAMP], key=lambda x: x['mp']); lowm = [x for x in cur if x['mp'] < 90]
+    mpn = rows_of('mpqn', CAMP, DIST); PLAN = len(cur) + len(mpn)
     # by tehsil, current campaign
     rws = []
     for t, cn in zip(COLS, CN):
-        z = sel(cur, t); n_all = len(sel(rdy, t)); p = sum(1 for x in z if res(x) == 'Pass'); i_ = sum(1 for x in z if res(x) == 'Intermediate'); f = len(z) - p - i_
+        z = sel(cur, t); n_all = len(sel(cur, t)) + len(sel(mpn, t)); p = sum(1 for x in z if res(x) == 'Pass'); i_ = sum(1 for x in z if res(x) == 'Intermediate'); f = len(z) - p - i_
         r_ = [cn, nf(n_all), nf(len(z)), str(p), str(i_), str(f), f"{sum(x['mp'] for x in z) / len(z):.1f}" if z else '–']
         rws.append([(x, TOT) for x in r_] if t == 'DIST' else r_)
     text(sl, 0.5, 3.75, 8, 0.3, f'{CS} by tehsil', 12.5, True, 'teal')
-    table(sl, 0.5, 4.1, 8.6, ['Tehsil', 'UCs', 'Assessed', 'Pass', 'Intermediate', 'Fail', 'Average score'], rws, [1.8, 0.8, 1.0, 0.8, 1.2, 0.8, 1.2], row_h=0.34, head_h=0.38, size=10.5, zebra=False)
-    na = len(rdy) - len(cur)
-    callout(sl, 9.3, 1.28, 3.55, 5.0, [[(f'{CS}: {len(cur)} of {len(rdy)} UCs in {NAME} assessed so far; {sum(1 for x in cur if x["mp"] >= 90)} passed.', {'size': 12})], [(f'Below 90: ' + (', '.join(f"{tt_(x['u'])} ({x['mp']:.1f})" for x in lowm) if lowm else 'none') + '.', {'size': 12})], [(f'{na} UCs are not assessed yet.' if na else 'All UCs assessed.', {'size': 12})]], 'UCs to improve', 'gold', size=12)
+    table(sl, 0.5, 4.1, 8.6, ['Tehsil', 'Planned', 'Reported', 'Pass', 'Intermediate', 'Fail', 'Average score'], rws, [1.8, 0.8, 1.0, 0.8, 1.2, 0.8, 1.2], row_h=0.34, head_h=0.38, size=10.5, zebra=False)
+    na = len(mpn)
+    callout(sl, 9.3, 1.28, 3.55, 5.0, [[(f'{CS}: {len(cur)} of {PLAN} planned MPQAs in {NAME} reported so far; {sum(1 for x in cur if x["mp"] >= 90)} passed.', {'size': 12})], [(f'Below 90: ' + (', '.join(f"{tt_(x['u'])} ({x['mp']:.1f})" for x in lowm) if lowm else 'none') + '.', {'size': 12})], [(f'{na} planned MPQAs not reported yet.' if na else 'All planned MPQAs reported.', {'size': 12})]], 'UCs to improve', 'gold', size=12)
     if lowm:
         lab = d['mpqi']
         sl = dk.slide(); header(dk, sl, f'{CAMP} MPQA: intermediate and failed micro plans in {NAME}', f'{len(lowm)} UC' + ('s' if len(lowm) > 1 else '') + ' scored below 90; checks with a shortfall (score below 100)', 7, source=f'Source: MPQA, {CAMP}. Desk = micro plan desk review; Field = field validation. A shortfall is a score below 100 on that check.')
@@ -406,7 +407,7 @@ def build(DIST):
     ff = [cn for t, cn in zip(TEH, TN) if (fT(t) or 1) < .8]
     gaps_.append(('Female team members and AICs', f'Teams with a female member {pc(fT("DIST"))}' + (f'; below 80% in {", ".join(ff)}.' if ff else '.') + f' Female AICs {pc(fA("DIST"))} of {nf(at["aic"])} AICs.', 'fail' if (fT('DIST') or 1) < .8 or (fA('DIST') or 1) < .8 else 'pass'))
     gaps_.append(('AIC and UCMO training', (f'Attendance {pc(dv(at["a"], at["e"]))} against 90%' + (f'; below 90% in {", ".join(lowa)}.' if lowa else '.')) if at['e'] else 'No AIC/UCMO training has been monitored yet; complete and monitor it before 12 December.', 'watch' if not at['e'] or at['a'] / at['e'] < .9 else 'pass'))
-    gaps_.append(('Micro plans', ((f'{len(lowm)} UCs scored below 90% on MPQA: ' + lst([tt_(x['u']) for x in lowm]) + '.') if lowm else 'All UCs assessed passed MPQA.') + (f' {na} UCs not yet assessed.' if na else ''), 'watch' if lowm or na else 'pass'))
+    gaps_.append(('Micro plans', ((f'{len(lowm)} UCs scored below 90% on MPQA: ' + lst([tt_(x['u']) for x in lowm]) + '.') if lowm else 'All reported MPQAs passed.') + (f' {na} planned MPQAs not reported yet.' if na else ''), 'watch' if lowm or na else 'pass'))
     lu2 = [x for x in ucs[L2] if x['tg'] and x['cv'] / x['tg'] < .95]
     gaps_.append(('Coverage and monitoring', f'{len(lu2)} UCs below 95% coverage in {S2}' + (': ' + lst([tt_(x['u']) for x in sorted(lu2, key=lambda x: x['cv'] / x['tg'])]) + '.' if lu2 else '.') + f' {len([x for x in lq[L2] if x["lq"] == "Fail"])} UCs failed LQAS in {S2}. ICM: {ia[1, "DIST"]["poor"]} poorly covered and {ia[1, "DIST"]["miss"]} missed areas.', 'watch'))
     for i, (t, s, tn_) in enumerate(gaps_):
