@@ -5,7 +5,7 @@ import pandas as pd
 src = sys.argv[1]; idx = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), '..', '..', 'index.html')
 d = pd.concat([pd.read_csv(f, sep='\t', dtype=str, low_memory=False, encoding='latin1') for f in sorted(glob.glob(os.path.join(src, '*.xls')))])
 num = ['Coverage','ExpChildrenDay','ZeroDose','no_of_refusals','new_born_vaccination','CB_InUpto10','OPVGiven','OPVUsed','OPVReturned','NoOfTeams']
-for c in num: d[c] = pd.to_numeric(d[c], errors='coerce').fillna(0)
+for c in num: d[c] = pd.to_numeric(d[c], errors='coerce').fillna(0).clip(lower=0)  # a few entries are negative typing errors, counted as 0
 d['dt'] = pd.to_datetime(d.VaccinationDate, errors='coerce')
 d = d[d.dt.notna() & (d.dt.dt.year >= 2016)].copy()
 # a record re-submitted with identical values (ID and time stamp differ) is counted once; same site and day with different values (two shifts) are both kept
@@ -20,9 +20,13 @@ x = d[d.y >= 2025]
 for (y, di, sid), p in x.groupby(['y', 'District', 'Site_ID']):
     r = p.iloc[-1]
     posts.append([int(y), di, r.Tehsil, r.UC, r.PostName, r.PostType, r.PostLocation, r.PostDuration, r.SecurityRisk, r.PostStatus, len(p), int(p.Coverage.sum()), int(p.ExpChildrenDay.sum()), int(p.ZeroDose.sum()), int(p.no_of_refusals.sum()), int(p.new_born_vaccination.sum()), int(p.OPVUsed.sum()), int(p.OPVReturned.sum()), p.dt.min().strftime('%Y-%m-%d'), p.dt.max().strftime('%Y-%m-%d')])
-ptp = {'ym': ym, 'posts': posts, 'upto': d.dt.max().strftime('%Y-%m-%d')}
+days = []
+dd = d[d.y >= 2025].assign(ds=lambda z: z.dt.dt.strftime('%Y-%m-%d'))
+for (dt, di), p in dd.groupby(['ds', 'District']):
+    days.append([dt, di, int(p.Site_ID.nunique()), int(p.Coverage.sum()), int(p.ExpChildrenDay.sum()), int(p.ZeroDose.sum()), int(p.no_of_refusals.sum()), int(p.new_born_vaccination.sum()), int(p.OPVUsed.sum()), int(p.OPVReturned.sum())])
+ptp = {'ym': ym, 'posts': posts, 'day': days, 'upto': d.dt.max().strftime('%Y-%m-%d')}
 raw = open(idx).read(); i = raw.index('const DATA=') + 11
 D, end = json.JSONDecoder().raw_decode(raw[i:])
 D['ptp'] = ptp
 open(idx, 'w').write(raw[:i] + json.dumps(D, separators=(',', ':'), ensure_ascii=False) + raw[i + end:])
-print('ym rows', len(ym), 'posts', len(posts), 'upto', ptp['upto'])
+print('day rows', len(days), 'ym rows', len(ym), 'posts', len(posts), 'upto', ptp['upto'])
