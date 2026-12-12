@@ -248,17 +248,21 @@ def build(d):
     # no ICM cluster
     got={norm(u) for u in byuc}
     missing=[v[0] for k,v in UCLIST[d].items() if k not in got]
-    s18=new_slide(prs,hdr,'UCs with no ICM cluster · Day-1',f'{CAMP} · UCs not assessed by ICM','PART 2 · ICM',dn)
-    if not missing: tb(s18,457200,1300000,11000000,600000,'Every UC was assessed by ICM on Day-1.',20,True,GREEN)
-    else:
-        tb(s18,457200,1100000,11000000,400000,f'{len(missing)} of {len(UCLIST[d])} UCs had no ICM cluster on Day-1',16,True,RED)
-        rr=[[u,UCLIST[d][norm(u)][1].title()] for u in sorted(missing)]
-        cols=2 if len(rr)>14 else 1
-        per=(len(rr)+cols-1)//cols
-        for c_ in range(cols):
-            part=rr[c_*per:(c_+1)*per]
-            if part: add_table(s18,['UC','Tehsil'],part,[2800000,2600000],top=1600000,rowh=290000,sz=11,left=457200+c_*5700000)
-    new.append(s18)
+    PP=28
+    rr=[[u,UCLIST[d][norm(u)][1].title()] for u in sorted(missing)]
+    pgs_=[rr[i:i+PP] for i in range(0,len(rr),PP)] or [[]]
+    for pi,pg in enumerate(pgs_,1):
+        ttl='UCs with no ICM cluster'+(f' ({pi}/{len(pgs_)})' if len(pgs_)>1 else '')+' · Day-1'
+        s18=new_slide(prs,hdr,ttl,f'{CAMP} · UCs not assessed by ICM','PART 2 · ICM',dn)
+        if not missing: tb(s18,457200,1300000,11000000,600000,'Every UC was assessed by ICM on Day-1.',20,True,GREEN)
+        else:
+            if pi==1: tb(s18,457200,1100000,11000000,400000,f'{len(missing)} of {len(UCLIST[d])} UCs had no ICM cluster on Day-1',16,True,RED)
+            cols=2 if len(pg)>14 else 1
+            per=(len(pg)+cols-1)//cols
+            for c_ in range(cols):
+                part=pg[c_*per:(c_+1)*per]
+                if part: add_table(s18,['UC','Tehsil'],part,[2800000,2600000],top=1600000,rowh=290000,sz=11,left=457200+c_*5700000)
+        new.append(s18)
     # NT / TVBMC by UC
     def uc_tables(n_old,key,title,label):
         old={}
@@ -461,6 +465,32 @@ def build(d):
     nt=len(uc_tables.__code__.co_varnames)  # unused
     return prs,sl,new,aic_sl,team_sl,sl0
 
+def bump(prs):
+    """Raise small fonts: table text to 11-14pt by row count, notes to 12pt, chart text to 12pt. Never lowers a size."""
+    for s_ in prs.slides:
+        for sh in s_.shapes:
+            top=sh.top or 0
+            if getattr(sh,'has_table',False) and sh.has_table:
+                t=sh.table; nr=len(t.rows); nc=len(t.columns)
+                tgt=14 if nr<=9 else 13 if nr<=13 else 12
+                if nc>10: tgt=min(tgt,11)
+                avail=6250000-top; rh=int(tgt*1.75*12700)
+                while tgt>11 and nr*rh>avail: tgt-=1; rh=int(tgt*1.75*12700)
+                for r in t.rows:
+                    if r.height<rh and nr*rh<=avail+300000: r.height=Emu(rh)
+                    for c in r.cells:
+                        for p in c.text_frame.paragraphs:
+                            for rn in p.runs:
+                                if rn.text.strip() and (rn.font.size is None or rn.font.size.pt<tgt): rn.font.size=Pt(tgt)
+            elif getattr(sh,'has_chart',False) and sh.has_chart:
+                try: sh.chart.font.size=Pt(12)
+                except Exception: pass
+            elif sh.has_text_frame and 1000000<top<6500000:
+                for p in sh.text_frame.paragraphs:
+                    for rn in p.runs:
+                        if rn.text.strip() and rn.font.size is not None and rn.font.size.pt<12: rn.font.size=Pt(12)
+    return prs
+
 def assemble(d):
     prs,sl,new,aic_sl,team_sl,sl0=build(d)
     # new = [s17,s18,NT pages...,TV pages...,s21]
@@ -479,6 +509,7 @@ def assemble(d):
     for k,s_ in enumerate(prs.slides,1):
         for sh in s_.shapes:
             if sh.has_text_frame and sh.name=='TextBox 8' and sh.text_frame.text.strip().isdigit(): set_tf(sh.text_frame,str(k))
+    bump(prs)
     return prs
 
 if __name__=='__main__':

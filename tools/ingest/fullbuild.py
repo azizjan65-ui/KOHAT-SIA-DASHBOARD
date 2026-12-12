@@ -121,6 +121,7 @@ def full(d):
     for k,s_ in enumerate(prs.slides,1):
         for sh in s_.shapes:
             if sh.has_text_frame and sh.name=='TextBox 8' and sh.text_frame.text.strip().isdigit(): set_tf(sh.text_frame,str(k))
+    bump(prs)
     prs.part.rename_slide_parts([sid.rId for sid in prs.slides._sldIdLst])
     return prs
 if __name__=='__main__':
