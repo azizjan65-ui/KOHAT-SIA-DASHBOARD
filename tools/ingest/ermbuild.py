@@ -424,7 +424,10 @@ def build(d):
             newp=copy.deepcopy(p0._p); p0._p.getparent().append(newp)
             from pptx.text.text import _Paragraph
             _Paragraph(newp,p0._parent).runs[0].text=ln
-    # ---- coverage slides 3,4: shift & blank; delete 5-12 ----
+    # ---- coverage slides 3,4: shift & fill Dec ----
+    import cov as _c; DSUM=_c.dec_summary(d,DATA)
+    f0=lambda x:f'{x:,.0f}'
+    DMAP=lambda S:{'Daily Target (HH)':f0(S['tg']),'Coverage (HH)':f0(S['hh']),'Same day coverage – missed children':f0(S['sd']),'Total coverage (HH)':f0(S['tot']),'% Total HH coverage':f"{S['pct']:.1f}%",'MMP covered':f0(S['mmp']),'Guests covered':f0(S['guests']),'Vaccinated at school':f0(S['school']),'Vaccinated in streets':f0(S['streets']),'Vaccinated at transit points':f0(S['transit']),'Vaccinated at fixed centres':f0(S['fixed']),'Recorded NA':f0(S['recna']),'Recorded refusals':f0(S['recref']),'Total recorded missed':f0(S['rec']),'Covered NA':f0(S['covna']),'Covered refusals':f0(S['covref']),'Total covered missed':f0(S['sd']),'% Same-day missed coverage':f"{S['sdpct']:.1f}%",'Still NA':f0(S['sna']),'Still refusals':f0(S['sref']),'Total still missed':f0(S['still']),'% Still missed against recorded':f"{S['stillrec']:.1f}%",'% Still missed against HH target':f"{S['stilltg']:.2f}%",'Zero dose children':f0(S['zero'])}
     for idx in (2,3):
         for sh in sl[idx].shapes:
             if sh.has_table:
@@ -432,7 +435,24 @@ def build(d):
                 for j,h in enumerate(['SNID Sep','SNID Nov','NID Dec']): cell_set(t.cell(0,2+j),h)
                 for r in list(t.rows)[1:]:
                     cell_set(r.cells[2],r.cells[3].text); cell_set(r.cells[3],r.cells[4].text); cell_set(r.cells[4],'',fill='F3F6F9',color='5F6B7A')
-        tb(sl[idx],457200,6330000,11000000,300000,'NID Dec 2026 Day-1 coverage data (control room / catch-up) has not been uploaded yet. Column left blank.',11,True,RED)
+                    lab=r.cells[1].text; v=DSUM and DMAP(DSUM).get(lab)
+                    if v is not None:
+                        import copy as _cp
+                        c3=r.cells[3]; c4=r.cells[4]
+                        old=c4._tc.tcPr; ntc=_cp.deepcopy(c3._tc.tcPr)
+                        if old is not None: c4._tc.remove(old)
+                        c4._tc.append(ntc)
+                        rrun=c3.text_frame.paragraphs[0].runs; bd=bool(rrun and rrun[0].font.bold)
+                        cell_set(c4,v,color='1F2A37',bold=bd)
+                    rule={'% Total HH coverage':lambda x:x>=95,'% Same-day missed coverage':lambda x:x>=40,'% Still missed against recorded':lambda x:x<=5,'% Still missed against HH target':lambda x:x<=0.75}.get(lab)
+                    if rule:
+                        for cc in (2,3,4):
+                            tx=r.cells[cc].text.replace('%','').replace(',','').strip()
+                            try: val=float(tx)
+                            except: continue
+                            okc=rule(val); cell_set(r.cells[cc],r.cells[cc].text,fill='D5F0DD' if okc else 'F8D7D3',color=GREEN if okc else RED,bold=True)
+        msg=(f'NID Dec Day-1 (control room, before catch-up): {DSUM["n"]} of {DSUM["ntot"]} UCs of this district have reported so far; figures cover those UCs only.' if DSUM else 'NID Dec Day-1 coverage: no UC of this district has reported to the control room yet. Column left blank.')
+        tb(sl[idx],457200,6330000,11000000,300000,msg,11,True,RED)
     # Part titles
     for idx in (1,):
         pass
