@@ -1,0 +1,458 @@
+import sys,io,base64,copy,re,json,collections
+sys.path.insert(0,'/home/claude')
+from icmlib import *
+from pptx import Presentation
+from pptx.util import Emu,Pt
+from pptx.dml.color import RGBColor
+from pptx.enum.text import PP_ALIGN,MSO_ANCHOR
+from pptx.chart.data import CategoryChartData
+
+REPO='/home/claude/kohat-sia-dashboard/'
+CAMP='NID Dec 2026'; PREV=['SNID Sep','SNID Nov']
+DAYLBL='12 Dec 2026'; DAYLONG='Saturday, 12 December 2026'
+DISTS=['HANGU','KARAK','KOHAT','KURRAM','ORAKZAI']
+NAVY='122B45';TEAL='0E6B62';GREEN='1E8449';RED='C0392B'
+def norm(s): return re.sub(r'[^A-Z0-9]','',(s or '').upper())
+
+# ---------- data ----------
+dec_icm=load('/tmp/nd/ICM NID DEC*/*.csv'); nov_icm=load('/tmp/nv/ICM SNID*/*.csv')
+dec_aic=load('/tmp/nd/ICM AIC*/*.csv'); dec_team=load('/tmp/nd/ICM Team*/*.csv')
+dec_icm=[x for x in dec_icm if x['g1_dayofwork']=='1']; nov_icm=[x for x in nov_icm if x['g1_dayofwork']=='1']
+dec_aic=[x for x in dec_aic if x['g1_Cday']=='1']; dec_team=[x for x in dec_team if x['g1_day']=='1']
+s=open(REPO+'index.html',encoding='utf-8').read();i=s.find('const DATA=')+11;DATA,_=json.JSONDecoder().raw_decode(s[i:])
+UCDISP={}  # (dist,norm)->display
+UCLIST=collections.defaultdict(dict)
+for x in DATA['uc']:
+    if x['r']=='SNID Nov 2026':
+        UCDISP[(x['d'],norm(x['u']))]=x['u']; UCLIST[x['d']][norm(x['u'])]=(x['u'],x['t'])
+def ucname(d,raw): return UCDISP.get((d,norm(raw)),raw.title())
+
+def D(rows,d,key='district_name'): return [x for x in rows if x[key]==d]
+def fmt(v): return f"{int(round(v)):,}"
+def pct(a,b,dp=0): return '' if not b else f"{100*a/b:.{dp}f}%"
+
+# ---------- pptx helpers ----------
+def load_deck(d): return Presentation(io.BytesIO(base64.b64decode(open(f'{REPO}decks/{d}_d1_ess.pptx.txt').read())))
+def set_tf(tf,text):
+    ps=tf.paragraphs; r=None
+    for p in ps:
+        if p.runs: r=p.runs[0]; break
+    if r is None: tf.text=text; return
+    r.text=text
+    for rr in list(r._r.getparent()):
+        pass
+    # remove other runs/paragraphs
+    p0=r._r.getparent()
+    for rr in p0.findall('{http://schemas.openxmlformats.org/drawingml/2006/main}r')[1:]: p0.remove(rr)
+    body=p0.getparent()
+    for p in body.findall('{http://schemas.openxmlformats.org/drawingml/2006/main}p'):
+        if p is not p0: body.remove(p)
+def replace_all(sl,pairs):
+    for sh in sl.shapes:
+        tfs=[]
+        if sh.has_text_frame: tfs.append(sh.text_frame)
+        if getattr(sh,'has_table',False) and sh.has_table:
+            for r in sh.table.rows:
+                for c in r.cells: tfs.append(c.text_frame)
+        for tf in tfs:
+            for p in tf.paragraphs:
+                for r in p.runs:
+                    t=r.text
+                    for a,b in pairs: t=t.replace(a,b)
+                    if t!=r.text: r.text=t
+def shape_by_text(sl,pat):
+    for sh in sl.shapes:
+        if sh.has_text_frame and re.search(pat,sh.text_frame.text): return sh
+def cell_set(cell,text,color=None,fill=None,bold=None):
+    tf=cell.text_frame; set_tf(tf,text)
+    r=[r for p in tf.paragraphs for r in p.runs]
+    if r:
+        if color: r[0].font.color.rgb=RGBColor.from_string(color)
+        if bold is not None: r[0].font.bold=bold
+    if fill:
+        cell.fill.solid(); cell.fill.fore_color.rgb=RGBColor.from_string(fill)
+
+def new_slide(prs,tmpl,title,sub,part,dist,pg=0):
+    sl=prs.slides.add_slide(tmpl.slide_layout)
+    for sh in list(sl.shapes): sh._element.getparent().remove(sh._element)
+    for sh in list(tmpl.shapes)[:8]: sl.shapes._spTree.append(copy.deepcopy(sh._element))
+    sh=list(sl.shapes)
+    set_tf(sh[2].text_frame,title); set_tf(sh[3].text_frame,sub); set_tf(sh[4].text_frame,part)
+    set_tf(sh[5].text_frame,f'ERM DAY-1 · {DAYLBL}'); set_tf(sh[6].text_frame,f'{dist.title()} · {CAMP} · End-of-day review'); set_tf(sh[7].text_frame,str(pg))
+    return sl
+def tb(sl,x,y,w,h,text,sz=11,bold=False,color='5F6B7A',align=PP_ALIGN.LEFT):
+    t=sl.shapes.add_textbox(Emu(x),Emu(y),Emu(w),Emu(h)); tf=t.text_frame; tf.word_wrap=True
+    p=tf.paragraphs[0]; p.alignment=align; r=p.add_run(); r.text=text; r.font.size=Pt(sz); r.font.bold=bold; r.font.name='Calibri'; r.font.color.rgb=RGBColor.from_string(color); return t
+def add_table(sl,header,rows,colw,top=1188720,rowh=300000,sz=11,cellfn=None,left=457200):
+    nr=len(rows)+1; nc=len(header)
+    gf=sl.shapes.add_table(nr,nc,Emu(left),Emu(top),Emu(sum(colw)),Emu(rowh*nr)); t=gf.table
+    tblPr=gf._element.graphic.graphicData.tbl.tblPr; tblPr.set('firstRow','0'); tblPr.set('bandRow','0')
+    for j,w in enumerate(colw): t.columns[j].width=Emu(w)
+    for i in range(nr): t.rows[i].height=Emu(rowh)
+    def put(c,text,fill,color,bold,al):
+        c.fill.solid(); c.fill.fore_color.rgb=RGBColor.from_string(fill)
+        c.margin_left=c.margin_right=Emu(73152); c.margin_top=c.margin_bottom=Emu(18288); c.vertical_anchor=MSO_ANCHOR.MIDDLE
+        tf=c.text_frame; p=tf.paragraphs[0]; p.alignment=al; r=p.add_run(); r.text=str(text); r.font.size=Pt(sz); r.font.bold=bold; r.font.name='Calibri'; r.font.color.rgb=RGBColor.from_string(color)
+    for j,h in enumerate(header): put(t.cell(0,j),h,NAVY,'FFFFFF',True,PP_ALIGN.LEFT if j<2 else PP_ALIGN.CENTER)
+    for i,row in enumerate(rows,1):
+        base='F3F6F9' if i%2 else 'FFFFFF'
+        for j,v in enumerate(row):
+            fill,color,bold=base,'1F2A37',False
+            if cellfn:
+                o=cellfn(i-1,j,v)
+                if o: fill,color,bold=o.get('fill',fill),o.get('color',color),o.get('bold',bold)
+            put(t.cell(i,j),v,fill,color,bold,PP_ALIGN.LEFT if j<2 else PP_ALIGN.CENTER)
+    return t
+
+def recolor_chart(chart,cats,vals,thr,pctfmt=True):
+    cd=CategoryChartData(); cd.categories=cats; cd.add_series('v',vals); chart.replace_data(cd)
+    ser=chart.plots[0].series[0]
+    x=ser._element
+    for dpt in x.findall('{http://schemas.openxmlformats.org/drawingml/2006/chart}dPt'): x.remove(dpt)
+    for i,v in enumerate(vals):
+        pt=ser.points[i]; pt.format.fill.solid(); pt.format.fill.fore_color.rgb=RGBColor.from_string(GREEN if v>=thr else RED)
+
+def drop_slides(prs,idxs):
+    lst=prs.slides._sldIdLst; ids=list(lst)
+    for i in sorted(idxs,reverse=True):
+        prs.part.drop_rel(ids[i].rId); lst.remove(ids[i])
+def reorder(prs,slides):
+    lst=prs.slides._sldIdLst; m={}
+    for sid in list(lst): m[prs.part.related_part(sid.rId).slide.slide_id if False else sid.id]=sid
+    byslide={}
+    for sid in list(lst): byslide[prs.part.related_part(sid.rId)]=sid
+    els=[byslide[s.part] for s in slides]
+    for sid in list(lst): lst.remove(sid)
+    for e in els: lst.append(e)
+
+# ---------- old-deck table extraction ----------
+def old_table(prs,n,col):  # returns {(tehsil,uc):value}
+    out={}
+    for sh in prs.slides[n-1].shapes:
+        if sh.has_table:
+            for r in list(sh.table.rows)[1:]:
+                c=[x.text for x in r.cells]; out[norm(c[1])]=(c[0],c[1],c[col])
+    return out
+
+def bench_cell(ok): return {'fill':'D5F0DD' if ok else 'F8D7D3','color':GREEN if ok else RED,'bold':True}
+
+def build(d):
+    prs=load_deck(d); T=prs.slides
+    sl0=list(T)
+    def F(pat):
+        for x in sl0:
+            tx=' '.join(sh.text_frame.text for sh in x.shapes if sh.has_text_frame)
+            if re.search(pat,tx): return x
+        raise Exception('no slide '+pat)
+    sl={0:sl0[0],1:sl0[1],2:F(r'Summary of HH and other'),3:F(r'Summary of missed children'),12:F(r'Independent campaign monitoring'),13:F(r'Summary of ICM performance'),14:F(r'Breakdown of missed children during ICM'),
+        15:F(r'ICM recall by UC'),23:F(r'AIC monitoring and team monitoring: supervision'),24:F(r'AIC monitoring: indicators ranked'),29:F(r'Team monitoring: indicators ranked'),35:F(r'Key points and action list')}
+    pairs=[('SNID Nov 2026',CAMP),('02 Nov 2026',DAYLBL),('Monday, 2 November 2026',DAYLONG),('SNID May and SNID Sep','SNID Sep and SNID Nov'),('Independent campaign monitoring','Intra-campaign monitoring')]
+    for s_ in sl0: replace_all(s_,pairs)
+    hdr=sl[13]   # template header slide
+    dn=d.title()
+    di=D(dec_icm,d); ni=D(nov_icm,d); S=icm_stats(di); N=icm_stats(ni)
+    # ---- old values for Sep column ----
+    oldsum={}
+    for sh in sl[13].shapes:
+        if sh.has_table:
+            for r in sh.table.rows[1:] if False else list(sh.table.rows)[1:]:
+                c=[x.text for x in r.cells]; oldsum[c[1]]=c
+    oldbrk={}
+    for sh in sl[14].shapes:
+        if sh.has_table:
+            for r in list(sh.table.rows)[1:]:
+                c=[x.text for x in r.cells]; oldbrk[(c[0] or '')+'|'+c[1]]=c
+    # ---- slide 14: ICM summary ----
+    dec14={'Total clusters taken':fmt(S['cl']),'Total children checked':fmt(S['ch']),'Total vaccinated children':fmt(S['vac']),'Total missed':fmt(S['miss']),
+      '% on recall':pct(S['vac'],S['ch']),'Seen %':pct(S['fm'],S['seen']),'Missed (team did not visit house)':fmt(S['nt']),'Team visited but missed child (TVBMC)':fmt(S['tv']),'Fake finger marking (FFM)':fmt(S['ffm'])}
+    nov14={'Total clusters taken':fmt(N['cl']),'Total children checked':fmt(N['ch']),'Total vaccinated children':fmt(N['vac']),'Total missed':fmt(N['miss']),
+      '% on recall':pct(N['vac'],N['ch']),'Seen %':pct(N['fm'],N['seen']),'Missed (team did not visit house)':fmt(N['nt']),'Team visited but missed child (TVBMC)':fmt(N['tv']),'Fake finger marking (FFM)':fmt(N['ffm'])}
+    for sh in sl[13].shapes:
+        if sh.has_table:
+            t=sh.table
+            for j,h in enumerate(['SNID Sep','SNID Nov','NID Dec']): cell_set(t.cell(0,2+j),h)
+            for r in list(t.rows)[1:]:
+                k=r.cells[1].text
+                sep=r.cells[3].text
+                cell_set(r.cells[2],sep); cell_set(r.cells[3],nov14[k]); cell_set(r.cells[4],dec14[k])
+                v=dec14[k]
+                ok=None
+                if k=='% on recall': ok=S['ch'] and S['vac']/S['ch']>=.9
+                elif k=='Seen %': ok=S['seen'] and S['fm']/S['seen']>=.9
+                elif k.startswith('Missed (team') : ok=S['nt']==0
+                elif k.startswith('Team visited'): ok=S['tv']==0
+                elif k.startswith('Fake'): ok=S['ffm']==0
+                if ok is not None: cell_set(r.cells[4],v,fill='D5F0DD' if ok else 'F8D7D3',color=GREEN if ok else RED,bold=True)
+                else: cell_set(r.cells[4],v)
+                # nov col recolor neutral
+    # ---- slide 15: breakdown ----
+    def brk(S_):
+        m=S_['miss']
+        return {'Total missed|Total missed':fmt(m),'Team did not visit the house|Total NT reported':fmt(S_['nt']),'|% of NT':pct(S_['nt'],m,1),'TVBMC|Total TVBMC reported':fmt(S_['tv']),'|% of TVBMC':pct(S_['tv'],m,1),
+          'NA|Total NA reported':fmt(S_['na']),'|% of NA':pct(S_['na'],m,1),'Refusals|Total refusals reported':fmt(S_['ref']),'|% of refusals':pct(S_['ref'],m,1)}
+    b_dec=brk(S);b_nov=brk(N)
+    for sh in sl[14].shapes:
+        if sh.has_table:
+            t=sh.table
+            for j,h in enumerate(['SNID Sep','SNID Nov','NID Dec']): cell_set(t.cell(0,2+j),h)
+            cat=''
+            for r in list(t.rows)[1:]:
+                c=r.cells[0].text
+                if c: cat=c
+                k=(c or '')+'|'+r.cells[1].text if c else '|'+r.cells[1].text
+                k2=k if k in b_dec else (cat+'|'+r.cells[1].text)
+                if k2 not in b_dec: k2='|'+r.cells[1].text
+                cell_set(r.cells[2],r.cells[3].text); cell_set(r.cells[3],b_nov[k2]); cell_set(r.cells[4],b_dec[k2])
+    # ---- slide 16: recall by UC ----
+    byuc=collections.defaultdict(list)
+    for x in di: byuc[x['uc_name']].append(x)
+    ucrec=sorted([(ucname(d,u),100*icm_stats(v)['vac']/max(1,icm_stats(v)['ch']),icm_stats(v)) for u,v in byuc.items()],key=lambda a:a[1])
+    half=len(ucrec)//2
+    worst=ucrec[:half]; best=ucrec[half:]
+    charts=[sh for sh in sl[15].shapes if sh.has_chart]
+    # template: chart A (first) = best half ; chart B = worst half
+    if len(ucrec)>0:
+        recolor_chart(charts[0].chart,[a[0][:22] for a in best],[round(a[1],1) for a in best],90)
+        recolor_chart(charts[1].chart,[a[0][:22] for a in worst],[round(a[1],1) for a in worst],90)
+    replace_all(sl[15],[('· Day-1 · 21 UCs',f'· Day-1 · {len(ucrec)} UCs')])
+    for sh in sl[15].shapes:
+        if sh.has_text_frame and re.search(r'· Day-1 · \d+ UCs',sh.text_frame.text):
+            set_tf(sh.text_frame,f'{CAMP} · Day-1 · {len(ucrec)} UCs')
+    # ---- new slides ----
+    new=[]
+    # tehsil table
+    teh=collections.defaultdict(lambda:[0,0])
+    ucteh={}
+    for x in di: ucteh[x['uc_name']]=x['tehsil_name'].title()
+    for name,v,st in ucrec: pass
+    for u,v in byuc.items():
+        st=icm_stats(v); tname=ucteh[u]; teh[tname][0]+=1
+        if st['ch'] and st['vac']/st['ch']>=.9: teh[tname][1]+=1
+    rows=[[k,v[0],v[1],v[0]-v[1],pct(v[0]-v[1],v[0])] for k,v in sorted(teh.items())]
+    tot=[sum(r[i] for r in rows) for i in (1,2,3)]
+    rows.append(['District total',tot[0],tot[1],tot[2],pct(tot[2],tot[0])])
+    s17=new_slide(prs,hdr,'Share of UCs below 90% ICM recall · Day-1',f'{CAMP} · Day-1 · by tehsil','PART 2 · ICM',dn)
+    tb(s17,457200,1100000,11200000,500000,f'{tot[2]} of {tot[0]} UCs are below the 90% benchmark',20,True,NAVY)
+    add_table(s17,['Tehsil','Total UCs monitored','# UCs achieved 90%','# UCs below benchmark','% of UCs below the benchmark'],rows,[2600000,2100000,2100000,2100000,2347120],top=1750000,rowh=380000,sz=13,
+        cellfn=lambda i,j,v:({'bold':True} if rows[i][0]=='District total' else None))
+    tb(s17,457200,6150000,11000000,300000,'Monitored = UCs with data for Day-1.',10)
+    new.append(s17)
+    # no ICM cluster
+    got={norm(u) for u in byuc}
+    missing=[v[0] for k,v in UCLIST[d].items() if k not in got]
+    s18=new_slide(prs,hdr,'UCs with no ICM cluster · Day-1',f'{CAMP} · UCs not assessed by ICM','PART 2 · ICM',dn)
+    if not missing: tb(s18,457200,1300000,11000000,600000,'Every UC was assessed by ICM on Day-1.',20,True,GREEN)
+    else:
+        tb(s18,457200,1100000,11000000,400000,f'{len(missing)} of {len(UCLIST[d])} UCs had no ICM cluster on Day-1',16,True,RED)
+        rr=[[u,UCLIST[d][norm(u)][1].title()] for u in sorted(missing)]
+        cols=2 if len(rr)>14 else 1
+        per=(len(rr)+cols-1)//cols
+        for c_ in range(cols):
+            part=rr[c_*per:(c_+1)*per]
+            if part: add_table(s18,['UC','Tehsil'],part,[2800000,2600000],top=1600000,rowh=290000,sz=11,left=457200+c_*5700000)
+    new.append(s18)
+    # NT / TVBMC by UC
+    def uc_tables(n_old,key,title,label):
+        old={}
+        fld='nt' if key=='team_miss_house' else 'tv'
+        for x in DATA['icmn']:
+            if x['r']=='SNID Sep 2026' and x['d']==d and x['y']==1 and x[fld]>0:
+                kk=norm(x['u']); t0=old.get(kk,(x['t'].title(),x['u'],0)); old[kk]=(t0[0],t0[1],str(int(int(t0[2])+x[fld])))
+        ucs=set(); rows_=[]
+        nov_by=collections.defaultdict(float)
+        for x in ni: nov_by[x['uc_name']]+=n(x[key])
+        dec_by=collections.defaultdict(float)
+        for x in di: dec_by[x['uc_name']]+=n(x[key])
+        keys=set(nov_by)|set(dec_by)|set(old)
+        disp={}
+        for u in set(nov_by)|set(dec_by): disp[norm(u)]=(ucname(d,u),ucteh.get(u) or next((y['tehsil_name'].title() for y in ni+di if y['uc_name']==u),''))
+        nvn={norm(u):v for u,v in nov_by.items()}; dcn={norm(u):v for u,v in dec_by.items()}
+        for k in set(nvn)|set(dcn)|set(old):
+            sep=int(old[k][2]) if k in old and old[k][2].strip().isdigit() else 0
+            nov=int(nvn.get(k,0)); dec=int(dcn.get(k,0))
+            if sep+nov+dec==0: continue
+            teh_,ucn=(disp[k] if k in disp else (old[k][0],old[k][1]))
+            if k in disp: ucn,teh_=disp[k][0],disp[k][1]
+            rows_.append([teh_,ucn,sep,nov,dec])
+        rows_.sort(key=lambda r:(-r[4],-r[3],r[1]))
+        def cf(i,j,v):
+            if j<2: return None
+            v=int(v)
+            if v==0: return {'color':'9AA5B1'}
+            if v>=10: return {'fill':'E6A19A','bold':True}
+            if v>=3: return {'fill':'F4C7C1'}
+            return {'fill':'FBE6E3'}
+        pages=[]
+        chunk=13
+        for pi in range(0,max(1,len(rows_)),chunk):
+            part=rows_[pi:pi+chunk]
+            s_=new_slide(prs,hdr,title+(' (continued)' if pi else ''),f'Children in NT houses / TVBMC children by UC · most recent 3 SIAs · highest in {CAMP} first' if False else f'{label} by UC · most recent 3 SIAs · highest in {CAMP} first','PART 2 · ICM',dn)
+            if part: add_table(s_,['Tehsil','UC']+[f'{p} {label}' for p in PREV]+[f'{CAMP[:-5]} {label}'],part,[2300000,3000000,1900000,1900000,2147120],top=1188720,rowh=330000,sz=12,cellfn=cf)
+            else: tb(s_,457200,1300000,11000000,500000,f'No {label} reported in the last 3 SIAs.',18,True,GREEN)
+            tb(s_,457200,6150000,11000000,300000,'Shading: light = 1–2 children · medium = 3–9 · dark = 10 or more · grey 0 = none reported',10)
+            pages.append(s_)
+        return pages
+    new+=uc_tables(19,'team_miss_house','UC-wise NTs reported · Day-1','NTs')
+    new+=uc_tables(20,'team_miss_child','UC-wise TVBMCs reported · Day-1','TVBMCs')
+    # cadre
+    def grp(x):
+        t=x['designation_title']
+        if t=='District Polio Officer': return 0
+        if t=='District NSTOP Officer': return 1
+        if t in ('UCPO','UCSP','TTSP/TUSP','DCF','CCO','Independent Monitor'): return 2
+        if t in ('UCMO','Area Incharge (AIC)','Other (Specify)','AIC'): return 3
+        return 4
+    names=['DPO (District Polio Officer)','NSTOP','UC level partner staff (UCPO, UCSP, TTSP, DCF, CCO, independent monitors)','UC level health staff (UCMOs, AICs, others)','Other cadres (TPO/TDO, DHO/CEO, provincial and others)']
+    g=collections.defaultdict(list)
+    for x in di: g[grp(x)].append(x)
+    # missed/poorly covered areas: not in raw ICM rows -> omit
+    rows=[]
+    for k in range(5):
+        v=g.get(k,[])
+        if not v: continue
+        st=icm_stats(v); rows.append([names[k],st['cl'],fmt(st['ch']),pct(st['vac'],st['ch'],1),fmt(st['nt']),fmt(st['tv']),fmt(st['ffm'])])
+    s21=new_slide(prs,hdr,'Issues identified by cadre · Day-1',f'{CAMP} · what each monitoring cadre found','PART 2 · ICM',dn)
+    add_table(s21,['Cadre','Clusters monitored','Children seen','Recall %','# of HH missed by team (NT)','TVBMC children','FFM'],rows,[4300000,1200000,1200000,1100000,1450000,1200000,797120],top=1188720,rowh=520000,sz=12)
+    tb(s21,457200,6000000,11000000,300000,'Missed and poorly covered area counts are not part of the ICM cluster file and are not shown here.',10)
+    new.append(s21)
+    # ---- Part 3 AIC ----
+    ai=D(dec_aic,d); AIC_IND=[('Vaccine carrier',lambda x:x['is_vacc_carrier']=='1'),('OPV vials',lambda x:x['is_opv_vials']=='1'),('Cold chain maintained',lambda x:x['is_coldchain_within_vacc_cntr']=='1'),
+      ('Finger markers',lambda x:x['is_finger_marker']=='1'),('Supervisor supported teams',lambda x:x['g1_sup_suprvsn']=='1'),('Name and ID match',lambda x:x['g_name_match']=='1'),
+      ('Microplan updated',lambda x:x['is_microplan_u_copy']=='1'),('Checklist completed',lambda x:x['g1_Comp_tm_hhform']=='1'),('Quality of the IPC skills of the supervisor',lambda x:n(x['g_ipc_team'])>=1)]
+    tm=D(dec_team,d)
+    TEAM_IND=[('Names match the micro plan','g1_NamesMP_match'),('Workload as planned','g1_Tworkload'),('Tally sheet accurate','g1_t_sheet_accurate'),('Child away from home revisit noted','g2_T_chiledAwayHome'),('Quality marker','g1_quality_marker'),
+      ('Missed children recorded','g1_T_recordedMissed'),('Map available','g1_T_mapAvailable'),('Child vaccinated today','g2_T_childVaccinatedToday'),('Teams with a female member','g1_team_composition_female'),
+      ('All members above 18 years','g1_team_composition_adult'),('Members trained','g1_T_memTrained'),('OPV vial VVM valid','g1_opv_dry_valid_vvm'),('OPV vial intact','g1_opv_dry_intact'),('OPV vial dry','g1_opv_dry_dry'),
+      ('Child finger-marked','g2_T_CfMarked'),('OPV vial not recapped','g1_opv_dry_re_capped'),('Marker used','g2_T_markerUsed'),('Proper vaccination process','proper_vaccination_process')]
+    def rank_slide(sli,vals_names,nrows,label,unit):
+        # vals_names: list (name,pct) ; charts: [weak, strong]
+        vs=sorted(vals_names,key=lambda a:a[1]); ch=[sh for sh in sli.shapes if sh.has_chart]
+        kw=len(list(ch[0].chart.plots[0].categories)); weak=vs[:kw]; strong=vs[kw:]
+        recolor_chart(ch[0].chart,[a[0] for a in weak],[round(a[1],1) for a in weak],95)
+        recolor_chart(ch[1].chart,[a[0] for a in strong[::-1]][:len(strong)],[round(a[1],1) for a in strong[::-1]],95)
+        meet=sum(1 for a in vs if a[1]>=95)
+        txt=[sh for sh in sli.shapes if sh.has_text_frame]
+        for k,sh in enumerate(txt):
+            t=sh.text_frame.text
+            if t.strip()==label and k>0: set_tf(txt[k-1].text_frame,str(nrows))
+            if t.startswith('indicators meet') and k>0: set_tf(txt[k-1].text_frame,f'{meet} of {len(vs)}')
+            if t.startswith('weakest:') and k>0: set_tf(txt[k-1].text_frame,f'{vs[0][1]:.1f}%'); set_tf(sh.text_frame,f'weakest: {vs[0][0]}')
+    if ai:
+        rank_slide(sl[24],[(nm,100*sum(1 for x in ai if f(x))/len(ai)) for nm,f in AIC_IND],len(ai),'AICs monitored','AIC')
+    else: pass
+    if tm:
+        rank_slide(sl[29],[(nm,100*sum(1 for x in tm if x[c]=='1')/max(1,sum(1 for x in tm if x[c] in('0','1')))) for nm,c in TEAM_IND],len(tm),'Teams monitored','team')
+    # issues
+    def issue_slides(secs,title,hdrcols,pageprefix):
+        # secs: list of (name,count_label,rows)
+        pages=[];cur=[];used=0;cap=15
+        out=[]
+        for name,unit,rws in secs:
+            if not rws: continue
+            i=0; first=True
+            while i<len(rws):
+                room=cap-used-2
+                if room<2:
+                    out.append(cur);cur=[];used=0;room=cap-2
+                take=rws[i:i+room]
+                cur.append((name+('' if first else ' (continued)'),(f'{len(rws)} {unit}' if len(rws)!=1 else f'1 {unit[:-1]}'),take)); used+=2+len(take); i+=len(take); first=False
+        if cur: out.append(cur)
+        slides=[]
+        for k,page in enumerate(out):
+            s_=new_slide(prs,hdr,title+('' if k==0 else f' ({k+1})'),f'{CAMP} · Day-1 only','PART 3 · PROCESS INDICATORS',dn)
+            rowsx=[];meta=[]
+            for name,cnt,rws in page:
+                rowsx.append([name]+['']*(len(hdrcols)-2)+[cnt]); meta.append('sec')
+                rowsx.append(hdrcols); meta.append('hdr')
+                for r_ in rws: rowsx.append(r_); meta.append('d')
+            ncol=len(hdrcols); w=11247120; cw=[2700000]+[ (w-2700000)//(ncol-1)]*(ncol-1)
+            def cf(i,j,v):
+                m=meta[i]
+                if m=='sec': return {'fill':TEAL,'color':'FFFFFF','bold':True}
+                if m=='hdr': return {'fill':'DCE6EE','color':NAVY,'bold':True}
+            # header row of table unused -> use first row as 'header' with dummy: we pass header=hdrcols but hide
+            t=add_table(s_,hdrcols,rowsx,cw,top=1130000,rowh=340000,sz=11,cellfn=cf)
+            tbl=t._tbl; tbl.remove(tbl.tr_lst[0])  # drop dummy header row
+            for ri,m in enumerate(meta):
+                if m=='sec':
+                    c0=t.cell(ri,0); txt=rowsx[ri][0]+'  ·  '+rowsx[ri][-1]
+                    c0.merge(t.cell(ri,ncol-1))
+                    tf=c0.text_frame
+                    for p_ in list(tf.paragraphs)[1:]: p_._p.getparent().remove(p_._p)
+                    p0=tf.paragraphs[0]
+                    for r_ in list(p0.runs)[1:]: r_._r.getparent().remove(r_._r)
+                    p0.runs[0].text=txt; p0.alignment=PP_ALIGN.CENTER
+            slides.append(s_)
+        if not slides:
+            s_=new_slide(prs,hdr,title,f'{CAMP} · Day-1 only','PART 3 · PROCESS INDICATORS',dn); tb(s_,457200,1300000,11000000,500000,'No issues recorded on Day-1.',20,True,GREEN); slides.append(s_)
+        return slides
+    def ucrow(x,last): return [ucname(d,x['uc_name']),x['surveyor_name'].strip(),x['designation_title'] if 'designation_title' in x else x['designation'],last]
+    aic_secs=[('AICs not filling the supervisory form',lambda x:x['g1_Comp_tm_hhform']=='0'),('AICs without finger markers',lambda x:x['is_finger_marker']=='0'),('AICs without micro plan copy',lambda x:x['is_microplan_u_copy']=='0'),
+      ('AICs without vaccine carrier',lambda x:x['is_vacc_carrier']=='0'),('AICs without OPV vials',lambda x:x['is_opv_vials']=='0'),('AICs without cold chain maintained',lambda x:x['is_coldchain_within_vacc_cntr']=='0'),('AICs with poor IPC skills',lambda x:n(x['g_ipc_team'])==0)]
+    secs=[(nm,'AICs',[ucrow(x,x['g1_supv_name'].strip()) for x in ai if f(x)]) for nm,f in aic_secs]
+    aic_sl=issue_slides(secs,'AIC Monitoring – Major Issues',['UC','Monitor','Designation','AIC Name'],'')
+    team_secs=[('Teams not asking about NA and sleeping children','g2_T_chiledAwayHome'),('Teams not inquiring about AFP and EI zero dose','g2_T_rmAFP'),('Teams not using the marker','g2_T_markerUsed'),('Teams not finger-marking children','g2_T_CfMarked'),
+      ('Teams not recording missed children','g1_T_recordedMissed'),('Teams with an inaccurate tally sheet','g1_t_sheet_accurate'),('Teams not following the proper vaccination process','proper_vaccination_process'),('Teams not vaccinating the child seen','g2_T_childVaccinatedToday')]
+    secs=[]
+    for nm,c in team_secs:
+        rws=[[ucname(d,x['uc_name']),x['surveyor_name'].strip(),x['designation'] if False else x['designation_title'],x['g1_aic_name'].strip(),x['g1_team_no']] for x in tm if x[c]=='0']
+        secs.append((nm,'teams',rws))
+    team_sl=issue_slides(secs,'Mobile Team Monitoring – Major Issues',['UC','Monitor','Designation','AIC Name','Team#'],'')
+    # ---- key points slide ----
+    kp=sl[35]
+    body=shape_by_text(kp,r'^Day-1 coverage|Day-1 coverage')
+    lines=[f'• ICM recall {pct(S["vac"],S["ch"],1)} ({fmt(S["vac"])} of {fmt(S["ch"])} children) in {S["cl"]} clusters; {len([a for a in ucrec if a[1]<90])} of {len(ucrec)} UCs below 90%.',
+           f'• Missed children: NT {fmt(S["nt"])}, TVBMC {fmt(S["tv"])}, away {fmt(S["na"])}, refusals {fmt(S["ref"])}.']
+    if ai:
+        w=sorted([(100*sum(1 for x in ai if f(x))/len(ai),nm) for nm,f in AIC_IND])[0]; lines.append(f'• AIC monitoring: {len(ai)} AICs monitored; weakest indicator {w[1]} ({w[0]:.1f}%).')
+    if tm:
+        w=sorted([(100*sum(1 for x in tm if x[c]=='1')/max(1,sum(1 for x in tm if x[c] in('0','1'))),nm) for nm,c in TEAM_IND])[0]; lines.append(f'• Team monitoring: {len(tm)} teams monitored; weakest indicator {w[1]} ({w[0]:.1f}%).')
+    lines.append('• Part 1 coverage: NID Dec Day-1 coverage data not yet uploaded.')
+    if body:
+        tf=body.text_frame; set_tf(tf,'\n'.join(lines) if False else lines[0])
+        # add extra paragraphs copying first
+        p0=tf.paragraphs[0]
+        for ln in lines[1:]:
+            newp=copy.deepcopy(p0._p); p0._p.getparent().append(newp)
+            from pptx.text.text import _Paragraph
+            _Paragraph(newp,p0._parent).runs[0].text=ln
+    # ---- coverage slides 3,4: shift & blank; delete 5-12 ----
+    for idx in (2,3):
+        for sh in sl[idx].shapes:
+            if sh.has_table:
+                t=sh.table
+                for j,h in enumerate(['SNID Sep','SNID Nov','NID Dec']): cell_set(t.cell(0,2+j),h)
+                for r in list(t.rows)[1:]:
+                    cell_set(r.cells[2],r.cells[3].text); cell_set(r.cells[3],r.cells[4].text); cell_set(r.cells[4],'',fill='F3F6F9',color='5F6B7A')
+        tb(sl[idx],457200,6330000,11000000,300000,'NID Dec 2026 Day-1 coverage data (control room / catch-up) has not been uploaded yet. Column left blank.',11,True,RED)
+    # Part titles
+    for idx in (1,):
+        pass
+    # ---- order ----
+    keep=[sl[0],sl[1],sl[2],sl[3],sl[12],sl[13],sl[14],sl[15]]+new[:1]+new[1:2]+new[2:]  # placeholder, rearranged below
+    nt=len(uc_tables.__code__.co_varnames)  # unused
+    return prs,sl,new,aic_sl,team_sl,sl0
+
+def assemble(d):
+    prs,sl,new,aic_sl,team_sl,sl0=build(d)
+    # new = [s17,s18,NT pages...,TV pages...,s21]
+    s17,s18=new[0],new[1]; s21=new[-1]; mid=new[2:-1]
+    order=[sl[0],sl[1],sl[2],sl[3],sl[12],sl[13],sl[14],sl[15],s17,s18]+mid+[s21,sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
+    drop=[i for i,x in enumerate(sl0) if all(x is not o for o in order)]
+    # reorder first (needs all slides), then drop
+    allsl=order+[sl0[i] for i in drop]
+    reorder(prs,allsl)
+    # drop trailing
+    lst=prs.slides._sldIdLst; ids=list(lst)
+    for sid in ids[len(order):]:
+        prs.part.drop_rel(sid.rId); lst.remove(sid)
+    # page numbers
+    for k,s_ in enumerate(prs.slides,1):
+        for sh in s_.shapes:
+            if sh.has_text_frame and sh.name=='TextBox 8' and sh.text_frame.text.strip().isdigit(): set_tf(sh.text_frame,str(k))
+    return prs
+
+if __name__=='__main__':
+    for d in sys.argv[1:] or DISTS:
+        prs=assemble(d); out=f'/tmp/ermout/{d}_d1_ess_dec.pptx'
+        import os; os.makedirs('/tmp/ermout',exist_ok=True); prs.save(out); print(d,len(prs.slides),'saved')
