@@ -8,6 +8,7 @@ from pptx.enum.text import PP_ALIGN,MSO_ANCHOR
 from pptx.chart.data import CategoryChartData
 
 REPO='/home/claude/kohat-sia-dashboard/'
+EXTRA={}
 CAMP='NID Dec 2026'; PREV=['SNID Sep','SNID Nov']
 DAYLBL='12 Dec 2026'; DAYLONG='Saturday, 12 December 2026'
 DISTS=['HANGU','KARAK','KOHAT','KURRAM','ORAKZAI']
@@ -211,6 +212,35 @@ def build(d):
                 k2=k if k in b_dec else (cat+'|'+r.cells[1].text)
                 if k2 not in b_dec: k2='|'+r.cells[1].text
                 cell_set(r.cells[2],r.cells[3].text); cell_set(r.cells[3],b_nov[k2]); cell_set(r.cells[4],b_dec[k2])
+    # ---- breakdown slide: widen rows, highlight issues, add issues panel ----
+    def _num(t):
+        try: return float(t.replace(',','').replace('%','').strip())
+        except: return None
+    for sh in sl[14].shapes:
+        if sh.has_table:
+            t=sh.table; wd=[1650000,2500000,1050000,1050000,1150000]
+            for j,w_ in enumerate(wd): t.columns[j].width=Emu(w_)
+            sh.width=Emu(sum(wd))
+            for r in t.rows: r.height=Emu(440000)
+            for r in list(t.rows)[1:]:
+                lab=r.cells[1].text.strip(); vals=[_num(r.cells[j].text) for j in (2,3,4)]
+                if lab=='Total NT reported':
+                    for j,v_ in zip((2,3,4),vals):
+                        if v_ is not None: cell_set(r.cells[j],r.cells[j].text,fill='D5F0DD' if v_==0 else 'F8D7D3',color=GREEN if v_==0 else RED,bold=True)
+                elif lab.startswith('%') and vals[1] is not None and vals[2] is not None:
+                    if vals[2]>vals[1]: cell_set(r.cells[4],r.cells[4].text+' ▲',fill='F8D7D3',color=RED,bold=True)
+                    elif vals[2]<vals[1]: cell_set(r.cells[4],r.cells[4].text+' ▼',fill='D5F0DD',color=GREEN,bold=True)
+    import charts as _ch
+    def sh_(S_): return 100*S_['tv']/S_['miss'] if S_['miss'] else 0
+    its=[]
+    if S['nt']>0: its.append((f"{S['nt']:,.0f} children were missed because the team did not visit the house (NT). The target is zero.",'bad'))
+    else: its.append(('No house was skipped by the teams (NT = 0).','good'))
+    for lab_,k_ in (('TVBMC (team visited but missed the child)','tv'),('Children away (NA)','na'),('Refusals','ref')):
+        a_=100*S[k_]/S['miss'] if S['miss'] else 0; b_=100*N[k_]/N['miss'] if N['miss'] else 0
+        up=a_>b_+0.05
+        its.append((f"{lab_}: {S[k_]:,.0f} children = {a_:.1f}% of missed (SNID Nov {b_:.1f}%)"+(' – higher than Nov.' if up else ' – not higher than Nov.'),'bad' if up else 'good'))
+    its.append((f"Total missed in ICM: {S['miss']:,.0f} (SNID Nov {N['miss']:,.0f}).",'info'))
+    _ch.issues_panel(sl[14],8420000,1188720,3300000,4400000,'Issues to discuss',its,13)
     # ---- slide 16: recall by UC ----
     byuc=collections.defaultdict(list)
     for x in di: byuc[x['uc_name']].append(x)
@@ -226,6 +256,22 @@ def build(d):
     for sh in sl[15].shapes:
         if sh.has_text_frame and re.search(r'· Day-1 · \d+ UCs',sh.text_frame.text):
             set_tf(sh.text_frame,f'{CAMP} · Day-1 · {len(ucrec)} UCs')
+    # ---- recall by UC: full-slide charts ----
+    import charts as _ch2
+    ritems=[(a[0],round(a[1],1)) for a in sorted(ucrec,key=lambda a:-a[1])]
+    RECALL=[]
+    if ritems:
+        rpages=_ch2.chunks(len(ritems),20,2); nbel=sum(1 for a in ritems if a[1]<90)
+        for pi,pg in enumerate(rpages,1):
+            s_=new_slide(prs,hdr,'ICM recall by UC, best to worst'+(f' ({pi}/{len(rpages)})' if len(rpages)>1 else '')+' · Day-1',f'{CAMP} · Day-1 · {len(ritems)} UCs','PART 2 · ICM',dn)
+            lowu=ritems[-1]
+            _ch2.box(s_,457200,1130000,11270000,430000,f'{nbel} of {len(ritems)} UCs are below the 90% ICM recall benchmark · lowest: {lowu[0]} {lowu[1]:.1f}%','F8D7D3' if nbel else 'D5F0DD',RED if nbel else GREEN,15)
+            for ci,(a_,b_) in enumerate(pg):
+                part=ritems[a_:b_]; w_=11270000 if len(pg)==1 else 5560000
+                _ch2.hbar(s_,457200+ci*5710000,1640000,w_,4560000,[p[0][:24] for p in part],[p[1] for p in part],[GREEN if p[1]>=90 else RED for p in part],axmax=115,fs=13 if max(b-a for a,b in pg)<=15 else 12,gap=40)
+            tb(s_,457200,6260000,11200000,300000,'Green meets the 90% ICM recall benchmark, red is below.',11)
+            RECALL.append(s_)
+    EXTRA[d]=RECALL
     # ---- new slides ----
     new=[]
     # tehsil table
@@ -240,10 +286,19 @@ def build(d):
     tot=[sum(r[i] for r in rows) for i in (1,2,3)]
     rows.append(['District total',tot[0],tot[1],tot[2],pct(tot[2],tot[0])])
     s17=new_slide(prs,hdr,'Share of UCs below 90% ICM recall · Day-1',f'{CAMP} · Day-1 · by tehsil','PART 2 · ICM',dn)
-    tb(s17,457200,1100000,11200000,500000,f'{tot[2]} of {tot[0]} UCs are below the 90% benchmark',20,True,NAVY)
-    add_table(s17,['Tehsil','Total UCs monitored','# UCs achieved 90%','# UCs below benchmark','% of UCs below the benchmark'],rows,[2600000,2100000,2100000,2100000,2347120],top=1750000,rowh=380000,sz=13,
-        cellfn=lambda i,j,v:({'bold':True} if rows[i][0]=='District total' else None))
-    tb(s17,457200,6150000,11000000,300000,'Monitored = UCs with data for Day-1.',10)
+    tb(s17,457200,1120000,11200000,500000,f'{tot[2]} of {tot[0]} UCs are below the 90% ICM recall benchmark',24,True,RED if tot[2] else GREEN)
+    _nr=len(rows)+1; _rh=min(700000,int(4000000/_nr)); _sz=20 if _rh>=560000 else 17
+    def _cf(i,j,v):
+        r_=rows[i]; tot_=r_[0]=='District total'
+        if j==3 and r_[3]>0: return {'color':RED,'bold':True}
+        if j==4:
+            p_=100*r_[3]/r_[1] if r_[1] else 0
+            if p_>=50: return {'fill':'E6A19A','color':'7B1D14','bold':True}
+            if p_>0: return {'fill':'F8D7D3','color':RED,'bold':True}
+            return {'fill':'D5F0DD','color':GREEN,'bold':True}
+        if tot_: return {'bold':True}
+    add_table(s17,['Tehsil','Total UCs monitored','# UCs achieved 90%','# UCs below benchmark','% of UCs below the benchmark'],rows,[2500000,2100000,2100000,2250000,2347120],top=1800000,rowh=_rh,sz=_sz,cellfn=_cf)
+    tb(s17,457200,6260000,11000000,300000,'Monitored = UCs with data for Day-1. Red shading marks tehsils with UCs below the benchmark; dark red = half or more of the UCs.',11)
     new.append(s17)
     # no ICM cluster
     got={norm(u) for u in byuc}
@@ -295,13 +350,29 @@ def build(d):
             if v>=3: return {'fill':'F4C7C1'}
             return {'fill':'FBE6E3'}
         pages=[]
-        chunk=13
+        chunk=11
         for pi in range(0,max(1,len(rows_)),chunk):
             part=rows_[pi:pi+chunk]
-            s_=new_slide(prs,hdr,title+(' (continued)' if pi else ''),f'Children in NT houses / TVBMC children by UC · most recent 3 SIAs · highest in {CAMP} first' if False else f'{label} by UC · most recent 3 SIAs · highest in {CAMP} first','PART 2 · ICM',dn)
-            if part: add_table(s_,['Tehsil','UC']+[f'{p} {label}' for p in PREV]+[f'{CAMP[:-5]} {label}'],part,[2300000,3000000,1900000,1900000,2147120],top=1188720,rowh=330000,sz=12,cellfn=cf)
+            s_=new_slide(prs,hdr,title+(' (continued)' if pi else ''),f'{label} by UC · most recent 3 SIAs · highest in {CAMP} first','PART 2 · ICM',dn)
+            if part:
+                nd=sum(1 for r in rows_ if r[4]>0); tdc=sum(r[4] for r in rows_)
+                if pi==0:
+                    if nd: tb(s_,457200,1110000,11200000,420000,f'{nd} UCs reported {label} in {CAMP[:-5]}: {tdc:,} children in total',17,True,RED)
+                    else: tb(s_,457200,1110000,11200000,420000,f'No {label} reported in {CAMP[:-5]} Day-1',17,True,GREEN)
+                else: tb(s_,457200,1110000,11200000,420000,f'{label} by UC (continued)',17,True,NAVY)
+                body=[]
+                for r in part:
+                    st='Repeated' if r[4]>0 and r[3]>0 else 'New in Dec' if r[4]>0 else 'Improved' if r[3]>0 else 'Earlier SIA'
+                    body.append(r+[st])
+                rh_=min(540000,int(4500000/(len(body)+1))); sz_=16 if rh_>=470000 else 14 if rh_>=400000 else 13
+                def cf2(i,j,v,body=body):
+                    if j==5:
+                        return {'color':RED,'bold':True,'fill':'F8D7D3'} if v in('Repeated','New in Dec') else {'color':GREEN,'bold':True} if v=='Improved' else {'color':'9AA5B1'}
+                    if j==4 and int(v)>0: return {'fill':'E6A19A' if int(v)>=3 else 'F4C7C1','color':'7B1D14','bold':True}
+                    if j>=2: return cf(i,j,v)
+                add_table(s_,['Tehsil','UC']+[f'{p} {label}' for p in PREV]+[f'{CAMP[:-5]} {label}','Status'],body,[1900000,2500000,1650000,1650000,1750000,1820000],top=1600000,rowh=rh_,sz=sz_,cellfn=cf2)
             else: tb(s_,457200,1300000,11000000,500000,f'No {label} reported in the last 3 SIAs.',18,True,GREEN)
-            tb(s_,457200,6150000,11000000,300000,'Shading: light = 1–2 children · medium = 3–9 · dark = 10 or more · grey 0 = none reported',10)
+            tb(s_,457200,6260000,11200000,300000,'Status: Repeated = reported in Nov and Dec · New in Dec · Improved = reported in Nov, none in Dec. Shading: light 1–2 · medium 3–9 · dark 10+.',11)
             pages.append(s_)
         return pages
     new+=uc_tables(19,'team_miss_house','UC-wise NTs reported · Day-1','NTs')
@@ -456,7 +527,16 @@ def build(d):
                             except: continue
                             okc=rule(val); cell_set(r.cells[cc],r.cells[cc].text,fill='D5F0DD' if okc else 'F8D7D3',color=GREEN if okc else RED,bold=True)
         msg=(f'NID Dec Day-1 (control room, before catch-up): {DSUM["n"]} of {DSUM["ntot"]} UCs of this district have reported so far; figures cover those UCs only.' if DSUM else 'NID Dec Day-1 coverage: no UC of this district has reported to the control room yet. Column left blank.')
-        tb(sl[idx],457200,6330000,11000000,300000,msg,11,True,RED)
+        tsh=[sh for sh in sl[idx].shapes if sh.has_table][0]; nrr=len(tsh.table.rows)
+        rh_=min(int(tsh.table.rows[0].height),int((5400000-tsh.top)/nrr))
+        for r_ in tsh.table.rows: r_.height=Emu(rh_)
+        fn_=[sh for sh in sl[idx].shapes if sh.has_text_frame and sh.text_frame.text.strip().startswith(('MMP coverage','Daily still'))]
+        if fn_:
+            fn_=fn_[0]; fn_.top=Emu(tsh.top+nrr*rh_+130000)
+            for sh_ in [x for x in sl[idx].shapes if x.has_text_frame and x.text_frame.text.strip().startswith('Day-1 partial data available')]:
+                msg=msg+' · '+sh_.text_frame.text.strip().replace('Day-1 partial data available: ','Sep/Nov: '); sh_._element.getparent().remove(sh_._element)
+            p_=fn_.text_frame.add_paragraph(); r_=p_.add_run(); r_.text=msg; r_.font.size=Pt(11); r_.font.bold=True; r_.font.name='Calibri'; r_.font.color.rgb=RGBColor.from_string(RED)
+        else: tb(sl[idx],457200,tsh.top+nrr*rh_+40000,11000000,300000,msg,11,True,RED)
     # Part titles
     for idx in (1,):
         pass
@@ -483,6 +563,7 @@ def bump(prs):
                             for rn in p.runs:
                                 if rn.text.strip() and (rn.font.size is None or rn.font.size.pt<tgt): rn.font.size=Pt(tgt)
             elif getattr(sh,'has_chart',False) and sh.has_chart:
+                if sh.name=='NEWCHART': continue
                 try: sh.chart.font.size=Pt(12)
                 except Exception: pass
             elif sh.has_text_frame and 1000000<top<6500000:
@@ -495,8 +576,8 @@ def assemble(d):
     prs,sl,new,aic_sl,team_sl,sl0=build(d)
     # new = [s17,s18,NT pages...,TV pages...,s21]
     s17,s18=new[0],new[1]; s21=new[-1]; mid=new[2:-1]
-    import cov as _cov; P1=_cov.part1(d,prs,sl[13],None,DATA)
-    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14],sl[15],s17,s18]+mid+[s21,sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
+    import cov as _cov; P1=_cov.part1(d,prs,sl[13],None,DATA,slide4=sl[3])
+    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17,s18]+mid+[s21,sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
     drop=[i for i,x in enumerate(sl0) if all(x is not o for o in order)]
     # reorder first (needs all slides), then drop
     allsl=order+[sl0[i] for i in drop]
