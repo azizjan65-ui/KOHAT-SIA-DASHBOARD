@@ -114,3 +114,17 @@ def icmp_rows(rows,ucd,rnd):
         d=v[0]['district_name']
         out.append(dict(r=rnd,d=d,k=d+'|'+re.sub(r'[^A-Z0-9]','',v[0]['uc_name'].upper()),u=ucd(d,v[0]['uc_name']),y=int(n(v[0]['g1_dayofwork'])),x=round(464.333156*lon+0.000569161*lat-32436.3316,1),yy=round(0.00416047768*lon-556.345654*lat+18942.1545,1),rc=round(va/ch,3)))
     return out
+
+TEAMK={'female':'g1_team_composition_female','adult':'g1_team_composition_adult','local':'g1_team_composition_local','govt':'g1_team_composition_government','names':'g1_NamesMP_match','trained':'g1_T_memTrained','vvm':'g1_opv_dry_valid_vvm','dry':'g1_opv_dry_dry','intact':'g1_opv_dry_intact','recap':'g1_opv_dry_re_capped','sheet':'g1_t_sheet_accurate','rmiss':'g1_T_recordedMissed','map':'g1_T_mapAvailable','work':'g1_Tworkload','marker':'g2_T_markerUsed','qmark':'g1_quality_marker','cfm':'g2_T_CfMarked','away':'g2_T_chiledAwayHome','vacc':'g2_T_childVaccinatedToday','proc':'proper_vaccination_process'}
+AICK={'carrier':'is_vacc_carrier','vials':'is_opv_vials','marker':'is_finger_marker','cold':'is_coldchain_within_vacc_cntr','mp':'is_microplan_u_copy','vita':'is_vit_a_and_scissors','name':'g_name_match','form':'g1_Comp_tm_hhform','sup':'g1_sup_suprvsn','ipc':'g_ipc_team'}
+def mt_rows(rows,rnd,kind):
+    K=TEAMK if kind=='team' else AICK; dayc='g1_day' if kind=='team' else 'g1_Cday'
+    g=collections.defaultdict(list);out=[]
+    for x in rows: g[(x['district_name'],x['tehsil_name'],int(n(x[dayc])))].append(x)
+    for (d,t,y),v in sorted(g.items()):
+        for k,c in K.items():
+            if kind=='aic' and k=='ipc': a=[x for x in v if x[c]!='']; ok=sum(1 for x in a if n(x[c])>=1)
+            elif kind=='aic' and k in('vita','sup'): a=[x for x in v if x[c]!='']; ok=sum(1 for x in a if x[c]=='1')
+            else: a=[x for x in v if x[c] in('0','1')]; ok=sum(1 for x in a if x[c]=='1')
+            if a: out.append(dict(r=rnd,s=kind,d=d,t=t,y=y,i=k,n=ok,m=len(a)))
+    return out

@@ -38,16 +38,21 @@ if not ucrows:
         else: o['ma']=0;o['pa']=0
         new.append(o)
     D['uc']=D['uc']+new;print('uc',len(new))
+# monitoring aggregates used by the AIC monitoring / ICM team monitoring pages
+D['mt']=[x for x in D['mt'] if x['r']!=RN]+mt_rows(tm,RN,'team')+mt_rows(aic,RN,'aic');print('mt')
 # monitoring summaries
 T=[('Female member','g1_team_composition_female'),('Adult members','g1_team_composition_adult'),('Names match micro plan','g1_NamesMP_match'),('Members trained','g1_T_memTrained'),('VVM valid','g1_opv_dry_valid_vvm'),('Recorded missed children','g1_T_recordedMissed'),('Map available','g1_T_mapAvailable'),('Marker used','g2_T_markerUsed'),('Child finger-marked','g2_T_CfMarked'),('Workload as planned','g1_Tworkload')]
 A=[('AIC supervised teams','g1_sup_suprvsn'),('Team HH form complete','g1_Comp_tm_hhform'),('Vaccine carrier','is_vacc_carrier'),('OPV vials','is_opv_vials'),('Finger marker','is_finger_marker'),('Cold chain','is_coldchain_within_vacc_cntr'),('Micro plan copy','is_microplan_u_copy')]
 mon=[x for x in D['mon'] if not(x['Round']==RN and x['Source'] in('Team monitoring','AIC monitoring'))]
-for src,rows,ind,dk in (('Team monitoring',tm,T,'district_name'),('AIC monitoring',aic,A,'district_name')):
-    for d in sorted({x[dk] for x in rows}):
-        v=[x for x in rows if x[dk]==d]
-        for nm,c in ind:
-            a=[x for x in v if x[c] in('0','1')]
-            if a: mon.append(dict(Round=RN,Source=src,Indicator=nm,District=d,Pct=round(sum(1 for x in a if x[c]=='1')/len(a),4),N=len(a)))
+for src,rows,ind in (('Team monitoring',tm,T),('AIC monitoring',aic,A)):
+    for nm,c in ind:
+        tot=ok=0
+        for d in sorted({x['district_name'] for x in rows}):
+            a_=[x for x in rows if x['district_name']==d and x[c] in('0','1')]
+            if not a_: continue
+            k_=sum(1 for x in a_ if x[c]=='1');tot+=len(a_);ok+=k_
+            mon.append(dict(Round=RN,Source=src,Indicator=nm,District=d,Pct=round(k_/len(a_),4),N=len(a_)))
+        if tot: mon.append(dict(Round=RN,Source=src,Indicator=nm,District='DIVISION',Pct=round(ok/tot,4),N=tot))
 D['mon']=mon
 s=s[:i]+json.dumps(D,separators=(',',':'),ensure_ascii=False)+s[i+e:]
 open(p,'w',encoding='utf-8').write(s);print('written')
