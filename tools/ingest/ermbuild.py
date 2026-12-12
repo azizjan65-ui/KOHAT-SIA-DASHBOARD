@@ -185,6 +185,14 @@ def build(d):
                 if ok is not None: cell_set(r.cells[4],v,fill='D5F0DD' if ok else 'F8D7D3',color=GREEN if ok else RED,bold=True)
                 else: cell_set(r.cells[4],v)
                 # nov col recolor neutral
+                for cc in (2,3):  # colour Sep and Nov by the same benchmark as Dec
+                    tx=r.cells[cc].text.replace(',','').replace('%','').strip()
+                    try: val=float(tx)
+                    except: continue
+                    if k in('% on recall','Seen %'): okc=val>=90
+                    elif k.startswith(('Missed (team','Team visited','Fake')): okc=val==0
+                    else: continue
+                    cell_set(r.cells[cc],r.cells[cc].text,fill='D5F0DD' if okc else 'F8D7D3',color=GREEN if okc else RED,bold=True)
     # ---- slide 15: breakdown ----
     def brk(S_):
         m=S_['miss']
