@@ -437,7 +437,8 @@ def assemble(d):
     prs,sl,new,aic_sl,team_sl,sl0=build(d)
     # new = [s17,s18,NT pages...,TV pages...,s21]
     s17,s18=new[0],new[1]; s21=new[-1]; mid=new[2:-1]
-    order=[sl[0],sl[1],sl[2],sl[3],sl[12],sl[13],sl[14],sl[15],s17,s18]+mid+[s21,sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
+    import cov as _cov; P1=_cov.part1(d,prs,sl[13],None,DATA)
+    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14],sl[15],s17,s18]+mid+[s21,sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
     drop=[i for i,x in enumerate(sl0) if all(x is not o for o in order)]
     # reorder first (needs all slides), then drop
     allsl=order+[sl0[i] for i in drop]
