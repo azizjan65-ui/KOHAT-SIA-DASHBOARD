@@ -400,7 +400,7 @@ def build(d):
     secs=[(nm,'AICs',[ucrow(x,x['g1_supv_name'].strip()) for x in ai if f(x)]) for nm,f in aic_secs]
     aic_sl=issue_slides(secs,'AIC Monitoring – Major Issues',['UC','Monitor','Designation','AIC Name'],'')
     team_secs=[('Teams not asking about NA and sleeping children','g2_T_chiledAwayHome'),('Teams not inquiring about AFP and EI zero dose','g2_T_rmAFP'),('Teams not using the marker','g2_T_markerUsed'),('Teams not finger-marking children','g2_T_CfMarked'),
-      ('Teams not recording missed children','g1_T_recordedMissed'),('Teams with an inaccurate tally sheet','g1_t_sheet_accurate'),('Teams not following the proper vaccination process','proper_vaccination_process'),('Teams not vaccinating the child seen','g2_T_childVaccinatedToday')]
+      ('Teams not recording missed children','g1_T_recordedMissed'),('Teams with an inaccurate tally sheet','g1_t_sheet_accurate'),('Teams not following the proper vaccination process','proper_vaccination_process'),('Teams not minimizing vaccine wastage','g2_T_childVaccinatedToday'),('Teams whose vaccinated children do not match the doses','g1_matched_admin_team')]
     secs=[]
     for nm,c in team_secs:
         rws=[[ucname(d,x['uc_name']),x['surveyor_name'].strip(),x['designation'] if False else x['designation_title'],x['g1_aic_name'].strip(),x['g1_team_no']] for x in tm if x[c]=='0']
