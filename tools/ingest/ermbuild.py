@@ -10,7 +10,9 @@ from pptx.chart.data import CategoryChartData
 REPO='/home/claude/kohat-sia-dashboard/'
 EXTRA={}; NMX={}
 CAMP='NID Dec 2026'; PREV=['SNID Sep','SNID Nov']
-DAYLBL='12 Dec 2026'; DAYLONG='Saturday, 12 December 2026'
+import os
+DAY=int(os.environ.get('ERMDAY','1')); DS=str(DAY)
+DAYLBL=['12 Dec 2026','13 Dec 2026','14 Dec 2026'][DAY-1]; DAYLONG=['Saturday, 12 December 2026','Sunday, 13 December 2026','Monday, 14 December 2026'][DAY-1]
 DISTS=['HANGU','KARAK','KOHAT','KURRAM','ORAKZAI']
 NAVY='122B45';TEAL='0E6B62';GREEN='1E8449';RED='C0392B'
 def norm(s): return re.sub(r'[^A-Z0-9]','',(s or '').upper())
@@ -18,8 +20,8 @@ def norm(s): return re.sub(r'[^A-Z0-9]','',(s or '').upper())
 # ---------- data ----------
 dec_icm=load('/tmp/nd/ICM NID DEC*/*.csv'); nov_icm=load('/tmp/nv/ICM SNID*/*.csv')
 dec_aic=load('/tmp/nd/ICM AIC*/*.csv'); dec_team=load('/tmp/nd/ICM Team*/*.csv')
-dec_icm=[x for x in dec_icm if x['g1_dayofwork']=='1']; nov_icm=[x for x in nov_icm if x['g1_dayofwork']=='1']
-dec_aic=[x for x in dec_aic if x['g1_Cday']=='1']; dec_team=[x for x in dec_team if x['g1_day']=='1']
+dec_icm=[x for x in dec_icm if x['g1_dayofwork']==DS]; nov_icm=[x for x in nov_icm if x['g1_dayofwork']==DS]
+dec_aic=[x for x in dec_aic if x['g1_Cday']==DS]; dec_team=[x for x in dec_team if x['g1_day']==DS]
 s=open(REPO+'index.html',encoding='utf-8').read();i=s.find('const DATA=')+11;DATA,_=json.JSONDecoder().raw_decode(s[i:])
 UCDISP={}  # (dist,norm)->display
 UCLIST=collections.defaultdict(dict)
@@ -28,6 +30,21 @@ for x in DATA['uc']:
         UCDISP[(x['d'],norm(x['u']))]=x['u']; UCLIST[x['d']][norm(x['u'])]=(x['u'],x['t'])
 def ucname(d,raw): return UCDISP.get((d,norm(raw)),raw.title())
 
+def relabel(prs):
+    if DAY==1: return
+    def fx(tf):
+        for p in tf.paragraphs:
+            for r in p.runs:
+                t=r.text
+                if 'Day-1' in t or 'DAY-1' in t or 'Day 1' in t: r.text=t.replace('Day-1',f'Day-{DAY}').replace('DAY-1',f'DAY-{DAY}').replace('Day 1',f'Day {DAY}')
+    def walk(shs):
+        for sh in shs:
+            if sh.shape_type==6: walk(sh.shapes)
+            if sh.has_text_frame: fx(sh.text_frame)
+            if getattr(sh,'has_table',False) and sh.has_table:
+                for r in sh.table.rows:
+                    for c in r.cells: fx(c.text_frame)
+    for sl in prs.slides: walk(sl.shapes)
 def D(rows,d,key='district_name'): return [x for x in rows if x[key]==d]
 def fmt(v): return f"{int(round(v)):,}"
 def pct(a,b,dp=0): return '' if not b else f"{100*a/b:.{dp}f}%"
@@ -79,7 +96,7 @@ def new_slide(prs,tmpl,title,sub,part,dist,pg=0):
     for sh in list(tmpl.shapes)[:8]: sl.shapes._spTree.append(copy.deepcopy(sh._element))
     sh=list(sl.shapes)
     set_tf(sh[2].text_frame,title); set_tf(sh[3].text_frame,sub); set_tf(sh[4].text_frame,part)
-    set_tf(sh[5].text_frame,f'ERM DAY-1 · {DAYLBL}'); set_tf(sh[6].text_frame,f'{dist.title()} · {CAMP} · End-of-day review'); set_tf(sh[7].text_frame,str(pg))
+    set_tf(sh[5].text_frame,f'ERM DAY-{DAY} · {DAYLBL}'); set_tf(sh[6].text_frame,f'{dist.title()} · {CAMP} · End-of-day review'); set_tf(sh[7].text_frame,str(pg))
     return sl
 def tb(sl,x,y,w,h,text,sz=11,bold=False,color='5F6B7A',align=PP_ALIGN.LEFT):
     t=sl.shapes.add_textbox(Emu(x),Emu(y),Emu(w),Emu(h)); tf=t.text_frame; tf.word_wrap=True
@@ -289,6 +306,14 @@ def build(d):
     tb(s17,457200,1120000,11200000,500000,f'{tot[2]} of {tot[0]} UCs are below the 90% ICM recall benchmark',24,True,RED if tot[2] else GREEN)
     import charts as _c17
     def _ucset(rnd):
+        if DAY!=1:
+            import glob as _g
+            rows_=nov_icm if 'Nov' in rnd else [x for x in load('/tmp/icx/ICM SNID Sep 2026/*.csv') if x['g1_dayofwork']==DS]
+            by_=collections.defaultdict(list)
+            for x in rows_:
+                if x['district_name']==d: by_[x['uc_name']].append(x)
+            v=[icm_stats(z)['vac']/max(1,icm_stats(z)['ch']) for z in by_.values()]
+            return len(v),sum(1 for r_ in v if r_<.9)
         v=[x['rc'] for x in DATA['uc'] if x['r']==rnd and x['d']==d and x.get('rc') is not None]
         return len(v),sum(1 for r_ in v if r_<.9)
     cmpR=[('SNID Sep',)+_ucset('SNID Sep 2026'),('SNID Nov',)+_ucset('SNID Nov 2026'),('NID Dec',len(ucrec),sum(1 for a_ in ucrec if a_[1]<90))]
@@ -336,7 +361,7 @@ def build(d):
         old={}
         fld='nt' if key=='team_miss_house' else 'tv'
         for x in DATA['icmn']:
-            if x['r']=='SNID Sep 2026' and x['d']==d and x['y']==1 and x[fld]>0:
+            if x['r']=='SNID Sep 2026' and x['d']==d and x['y']==DAY and x[fld]>0:
                 kk=norm(x['u']); t0=old.get(kk,(x['t'].title(),x['u'],0)); old[kk]=(t0[0],t0[1],str(int(int(t0[2])+x[fld])))
         ucs=set(); rows_=[]
         nov_by=collections.defaultdict(float)
@@ -600,7 +625,9 @@ def build(d):
         w=sorted([(100*sum(1 for x in ai if f(x))/len(ai),nm) for nm,f in AIC_IND])[0]; lines.append(f'• AIC monitoring: {len(ai)} AICs monitored; weakest indicator {w[1]} ({w[0]:.1f}%).')
     if tm:
         w=sorted([(tm_pct(tm,c),TEAM_DISP.get(nm,nm)) for nm,c in TEAM_IND])[0]; lines.append(f'• Team monitoring: {len(tm)} teams monitored; weakest indicator {w[1]} ({w[0]:.1f}%).')
-    lines.append('• Part 1 coverage: NID Dec Day-1 coverage data not yet uploaded.')
+    import cov as _c0; _S0=_c0.dec_summary(d,DATA)
+    if _S0: lines.append(f"• Part 1 coverage: {_S0['pct']:.1f}% total HH coverage in {_S0['n']} of {_S0['ntot']} UCs reported so far; same-day missed coverage {_S0['sdpct']:.1f}%; {_S0['still']:,.0f} children still missed (NA {_S0['sna']:,.0f}, refusals {_S0['sref']:,.0f}).")
+    else: lines.append(f'• Part 1 coverage: NID Dec Day-1 coverage data not yet uploaded.')
     if body:
         tf=body.text_frame; set_tf(tf,'\n'.join(lines) if False else lines[0])
         # add extra paragraphs copying first
@@ -701,9 +728,10 @@ def assemble(d):
         for sh in s_.shapes:
             if sh.has_text_frame and sh.name=='TextBox 8' and sh.text_frame.text.strip().isdigit(): set_tf(sh.text_frame,str(k))
     bump(prs)
+    relabel(prs)
     return prs
 
 if __name__=='__main__':
     for d in sys.argv[1:] or DISTS:
-        prs=assemble(d); out=f'/tmp/ermout/{d}_d1_ess_dec.pptx'
+        prs=assemble(d); out=f'/tmp/ermout/{d}_d{DAY}_ess_dec.pptx'
         import os; os.makedirs('/tmp/ermout',exist_ok=True); prs.save(out); print(d,len(prs.slides),'saved')

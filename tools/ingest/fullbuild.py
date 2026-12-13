@@ -1,8 +1,8 @@
 import sys; sys.path.insert(0,'/home/claude')
 from ermbuild import *
 import glob
-cat_rows=[x for x in load('/tmp/nd/ICM Catchup/*.csv') if x['g1_dayofwork']=='1']
-SEPR=[x for x in DATA['icm'] if x['r']=='SNID Sep 2026' and x['y']==1]
+cat_rows=[x for x in load('/tmp/nd/ICM Catchup/*.csv') if x['g1_dayofwork']==DS]
+SEPR=[x for x in DATA['icm'] if x['r']=='SNID Sep 2026' and x['y']==DAY]
 def tkey(t): return norm(t)
 def tdisp(d,u,t):
     v=UCLIST[d].get(norm(u));return v[1] if v else t.title()
@@ -128,8 +128,9 @@ def full(d):
             if sh.has_text_frame and sh.name=='TextBox 8' and sh.text_frame.text.strip().isdigit(): set_tf(sh.text_frame,str(k))
     bump(prs)
     prs.part.rename_slide_parts([sid.rId for sid in prs.slides._sldIdLst])
+    relabel(prs)
     return prs
 if __name__=='__main__':
     import os
     for d in sys.argv[1:] or DISTS:
-        prs=full(d); out=f'/tmp/ermout/{d}_d1_full_dec.pptx'; prs.save(out); print(d,len(prs.slides),'saved')
+        prs=full(d); out=f'/tmp/ermout/{d}_d{DAY}_full_dec.pptx'; prs.save(out); print(d,len(prs.slides),'saved')

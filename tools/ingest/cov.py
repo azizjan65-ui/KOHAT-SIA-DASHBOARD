@@ -8,7 +8,7 @@ _norm=lambda s:re.sub(r'[^A-Z0-9]','',(s or '').upper())
 def load_cov(DATA):
     out={}
     for rnd,f in (('SNID Sep 2026','SNID Sep 2026'),('SNID Nov 2026','SNID Nov 2026'),('NID Dec 2026','NID Dec 2026')):
-        cr=[x for x in csv.DictReader(open(RDIR+f'Export_tbl_controlroom {f}.csv',encoding='utf-8-sig')) if x['Cday']=='1' and x['District'] in('HANGU','KARAK','KOHAT','KURRAM','ORAKZAI')]
+        cr=[x for x in csv.DictReader(open(RDIR+f'Export_tbl_controlroom {f}.csv',encoding='utf-8-sig')) if x['Cday']==str(__import__('ermbuild').DAY) and x['District'] in('HANGU','KARAK','KOHAT','KURRAM','ORAKZAI')]
         U={x['k']:x for x in DATA['uc'] if x['r']==rnd}
         for x in cr:
             k=x['District']+'|'+_norm(x['UC'])
@@ -150,7 +150,7 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
 def dec_summary(d,DATA):
     f=RDIR+'Export_tbl_controlroom NID Dec 2026.csv'
     prof={x['k']:x for x in DATA['prof'] if x['r']=='NID Dec 2026'}
-    rr=[x for x in csv.DictReader(open(f,encoding='utf-8-sig')) if x['District']==d and x['Cday']=='1' and x['District']+'|'+_norm(x['UC']) in prof]
+    rr=[x for x in csv.DictReader(open(f,encoding='utf-8-sig')) if x['District']==d and x['Cday']==str(__import__('ermbuild').DAY) and x['District']+'|'+_norm(x['UC']) in prof]
     if not rr: return None
     g=lambda c:sum(_n(x[c]) for x in rr)
     tg=sum(prof[x['District']+'|'+_norm(x['UC'])]['hh'] for x in rr)/3
