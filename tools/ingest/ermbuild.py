@@ -403,10 +403,15 @@ def build(d):
       ('Finger markers',lambda x:x['is_finger_marker']=='1'),('Supervisor supported teams',lambda x:x['g1_sup_suprvsn']=='1'),('Name and ID match',lambda x:x['g_name_match']=='1'),
       ('Microplan updated',lambda x:x['is_microplan_u_copy']=='1'),('Checklist completed',lambda x:x['g1_Comp_tm_hhform']=='1'),('Quality of the IPC skills of the supervisor',lambda x:n(x['g_ipc_team'])>=1)]
     tm=D(dec_team,d)
-    TEAM_IND=[('Names match the micro plan','g1_NamesMP_match'),('Workload as planned','g1_Tworkload'),('Tally sheet accurate','g1_t_sheet_accurate'),('Child away from home revisit noted','g2_T_chiledAwayHome'),('Quality marker','g1_quality_marker'),
-      ('Missed children recorded','g1_T_recordedMissed'),('Map available','g1_T_mapAvailable'),('Child vaccinated today','g2_T_childVaccinatedToday'),('Teams with a female member','g1_team_composition_female'),
-      ('All members above 18 years','g1_team_composition_adult'),('Members trained','g1_T_memTrained'),('OPV vial VVM valid','g1_opv_dry_valid_vvm'),('OPV vial intact','g1_opv_dry_intact'),('OPV vial dry','g1_opv_dry_dry'),
-      ('Child finger-marked','g2_T_CfMarked'),('OPV vial not recapped','g1_opv_dry_re_capped'),('Marker used','g2_T_markerUsed'),('Proper vaccination process','proper_vaccination_process')]
+    TEAM_IND=[('Female','g1_team_composition_female'),('Adult','g1_team_composition_adult'),('Name matches ID','g1_NamesMP_match'),('Quality of markers','g1_quality_marker'),('Training','g1_T_memTrained'),
+      ('Cold chain: approved vaccine carrier','cc:NEOC approved'),('Cold chain: lid and seal properly','cc:Lid and seal'),('Cold chain: no water inside carrier','cc:No water'),
+      ('Dry','g1_opv_dry_dry'),('Valid VVM','g1_opv_dry_valid_vvm'),('Intact label','g1_opv_dry_intact'),('Vial properly recapped','g1_opv_dry_re_capped'),('Vacc. children matched with doses','g1_matched_admin_team'),
+      ('Tally sheet filling','g1_t_sheet_accurate'),('Team administered Vitamin-A','g1_vitamin_a'),('Record of missed children','g1_T_recordedMissed'),('Location in route map','g1_T_mapAvailable'),('Proper workload','g1_Tworkload'),
+      ('Asking newborn, NA, SC','g2_T_chiledAwayHome'),('Asking for AFP & RI','g2_T_rmAFP'),('Marker used for FM only','g2_T_markerUsed'),('Marking FM fully','g2_T_CfMarked'),('Minimizing vaccine wastage','g2_T_childVaccinatedToday')]
+    def tm_pct(rows_,c):
+        if c.startswith('cc:'):
+            a_=[x for x in rows_ if x.get('cold_chain','')!='']; return 100*sum(1 for x in a_ if c[3:] in x['cold_chain'])/max(1,len(a_))
+        return 100*sum(1 for x in rows_ if x[c]=='1')/max(1,sum(1 for x in rows_ if x[c] in('0','1')))
     def rank_slide(sli,vals_names,nrows,label,unit):
         # vals_names: list (name,pct) ; charts: [weak, strong]
         vs=sorted(vals_names,key=lambda a:a[1]); ch=[sh for sh in sli.shapes if sh.has_chart]
@@ -424,7 +429,7 @@ def build(d):
         rank_slide(sl[24],[(nm,100*sum(1 for x in ai if f(x))/len(ai)) for nm,f in AIC_IND],len(ai),'AICs monitored','AIC')
     else: pass
     if tm:
-        rank_slide(sl[29],[(nm,100*sum(1 for x in tm if x[c]=='1')/max(1,sum(1 for x in tm if x[c] in('0','1')))) for nm,c in TEAM_IND],len(tm),'Teams monitored','team')
+        rank_slide(sl[29],[(nm,tm_pct(tm,c)) for nm,c in TEAM_IND],len(tm),'Teams monitored','team')
     # issues
     def issue_slides(secs,title,hdrcols,pageprefix):
         # secs: list of (name,count_label,rows)
@@ -475,10 +480,10 @@ def build(d):
     secs=[(nm,'AICs',[ucrow(x,x['g1_supv_name'].strip()) for x in ai if f(x)]) for nm,f in aic_secs]
     aic_sl=issue_slides(secs,'AIC Monitoring – Major Issues',['UC','Monitor','Designation','AIC Name'],'')
     team_secs=[('Teams not asking about NA and sleeping children','g2_T_chiledAwayHome'),('Teams not inquiring about AFP and EI zero dose','g2_T_rmAFP'),('Teams not using the marker','g2_T_markerUsed'),('Teams not finger-marking children','g2_T_CfMarked'),
-      ('Teams not recording missed children','g1_T_recordedMissed'),('Teams with an inaccurate tally sheet','g1_t_sheet_accurate'),('Teams not following the proper vaccination process','proper_vaccination_process'),('Teams not minimizing vaccine wastage','g2_T_childVaccinatedToday'),('Teams whose vaccinated children do not match the doses','g1_matched_admin_team')]
+      ('Teams not recording missed children','g1_T_recordedMissed'),('Teams with an inaccurate tally sheet','g1_t_sheet_accurate'),('Teams not administering Vitamin-A','g1_vitamin_a'),('Teams not minimizing vaccine wastage','g2_T_childVaccinatedToday'),('Teams whose vaccinated children do not match the doses','g1_matched_admin_team')]
     secs=[]
     for nm,c in team_secs:
-        rws=[[ucname(d,x['uc_name']),x['surveyor_name'].strip(),x['designation'] if False else x['designation_title'],x['g1_aic_name'].strip(),x['g1_team_no']] for x in tm if x[c]=='0']
+        rws=[[ucname(d,x['uc_name']),x['surveyor_name'].strip(),x['designation'] if False else x['designation_title'],x['g1_aic_name'].strip(),x['g1_team_no']] for x in tm if (c.startswith('cc:') and x.get('cold_chain','')!='' and c[3:] not in x['cold_chain']) or (not c.startswith('cc:') and x[c]=='0')]
         secs.append((nm,'teams',rws))
     team_sl=issue_slides(secs,'Mobile Team Monitoring – Major Issues',['UC','Monitor','Designation','AIC Name','Team#'],'')
     # ---- key points slide ----
@@ -489,7 +494,7 @@ def build(d):
     if ai:
         w=sorted([(100*sum(1 for x in ai if f(x))/len(ai),nm) for nm,f in AIC_IND])[0]; lines.append(f'• AIC monitoring: {len(ai)} AICs monitored; weakest indicator {w[1]} ({w[0]:.1f}%).')
     if tm:
-        w=sorted([(100*sum(1 for x in tm if x[c]=='1')/max(1,sum(1 for x in tm if x[c] in('0','1'))),nm) for nm,c in TEAM_IND])[0]; lines.append(f'• Team monitoring: {len(tm)} teams monitored; weakest indicator {w[1]} ({w[0]:.1f}%).')
+        w=sorted([(tm_pct(tm,c),nm) for nm,c in TEAM_IND])[0]; lines.append(f'• Team monitoring: {len(tm)} teams monitored; weakest indicator {w[1]} ({w[0]:.1f}%).')
     lines.append('• Part 1 coverage: NID Dec Day-1 coverage data not yet uploaded.')
     if body:
         tf=body.text_frame; set_tf(tf,'\n'.join(lines) if False else lines[0])

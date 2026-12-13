@@ -86,7 +86,7 @@ def icai_rows(rows,ucd,rnd):
         if x['g_ipc_team']=='0': i.append('ipc')
         if i: out.append(dict(r=rnd,d=x['district_name'],t=x['tehsil_name'],u=ucd(x['district_name'],x['uc_name']),y=int(n(x['g1_Cday'])),mn=x['surveyor_name'].strip(),dg=x['designation_title'],an=x['g1_supv_name'].strip(),i=i))
     return out
-TKEYS=[('away','g2_T_chiledAwayHome'),('afp','g2_T_rmAFP'),('marker','g2_T_markerUsed'),('cfm','g2_T_CfMarked'),('rmiss','g1_T_recordedMissed'),('sheet','g1_t_sheet_accurate'),('proc','proper_vaccination_process'),('vacc','g2_T_childVaccinatedToday'),('doses','g1_matched_admin_team')]
+TKEYS=[('away','g2_T_chiledAwayHome'),('afp','g2_T_rmAFP'),('marker','g2_T_markerUsed'),('cfm','g2_T_CfMarked'),('rmiss','g1_T_recordedMissed'),('sheet','g1_t_sheet_accurate'),('vacc','g2_T_childVaccinatedToday'),('doses','g1_matched_admin_team')]
 def icti_rows(rows,ucd,rnd):
     out=[]
     for x in rows:
@@ -115,7 +115,7 @@ def icmp_rows(rows,ucd,rnd):
         out.append(dict(r=rnd,d=d,k=d+'|'+re.sub(r'[^A-Z0-9]','',v[0]['uc_name'].upper()),u=ucd(d,v[0]['uc_name']),y=int(n(v[0]['g1_dayofwork'])),x=round(464.333156*lon+0.000569161*lat-32436.3316,1),yy=round(0.00416047768*lon-556.345654*lat+18942.1545,1),rc=round(va/ch,3)))
     return out
 
-TEAMK={'female':'g1_team_composition_female','adult':'g1_team_composition_adult','local':'g1_team_composition_local','govt':'g1_team_composition_government','names':'g1_NamesMP_match','trained':'g1_T_memTrained','vvm':'g1_opv_dry_valid_vvm','dry':'g1_opv_dry_dry','intact':'g1_opv_dry_intact','recap':'g1_opv_dry_re_capped','sheet':'g1_t_sheet_accurate','rmiss':'g1_T_recordedMissed','map':'g1_T_mapAvailable','work':'g1_Tworkload','marker':'g2_T_markerUsed','qmark':'g1_quality_marker','cfm':'g2_T_CfMarked','away':'g2_T_chiledAwayHome','vacc':'g2_T_childVaccinatedToday','proc':'proper_vaccination_process','doses':'g1_matched_admin_team'}
+TEAMK={'female':'g1_team_composition_female','adult':'g1_team_composition_adult','local':'g1_team_composition_local','govt':'g1_team_composition_government','names':'g1_NamesMP_match','trained':'g1_T_memTrained','vvm':'g1_opv_dry_valid_vvm','dry':'g1_opv_dry_dry','intact':'g1_opv_dry_intact','recap':'g1_opv_dry_re_capped','sheet':'g1_t_sheet_accurate','rmiss':'g1_T_recordedMissed','map':'g1_T_mapAvailable','work':'g1_Tworkload','marker':'g2_T_markerUsed','qmark':'g1_quality_marker','cfm':'g2_T_CfMarked','away':'g2_T_chiledAwayHome','vacc':'g2_T_childVaccinatedToday','proc':'proper_vaccination_process','doses':'g1_matched_admin_team','afp':'g2_T_rmAFP','tvita':'g1_vitamin_a'}
 AICK={'carrier':'is_vacc_carrier','vials':'is_opv_vials','marker':'is_finger_marker','cold':'is_coldchain_within_vacc_cntr','mp':'is_microplan_u_copy','vita':'is_vit_a_and_scissors','name':'g_name_match','form':'g1_Comp_tm_hhform','sup':'g1_sup_suprvsn','ipc':'g_ipc_team'}
 def mt_rows(rows,rnd,kind):
     K=TEAMK if kind=='team' else AICK; dayc='g1_day' if kind=='team' else 'g1_Cday'
@@ -127,4 +127,8 @@ def mt_rows(rows,rnd,kind):
             elif kind=='aic' and k in('vita','sup'): a=[x for x in v if x[c]!='']; ok=sum(1 for x in a if x[c]=='1')
             else: a=[x for x in v if x[c] in('0','1')]; ok=sum(1 for x in a if x[c]=='1')
             if a: out.append(dict(r=rnd,s=kind,d=d,t=t,y=y,i=k,n=ok,m=len(a)))
+        if kind=='team' and any('cold_chain' in x for x in v):
+            a=[x for x in v if x.get('cold_chain','')!='']
+            for k,key in (('cc_carrier','NEOC approved'),('cc_lid','Lid and seal'),('cc_water','No water')):
+                if a: out.append(dict(r=rnd,s=kind,d=d,t=t,y=y,i=k,n=sum(1 for x in a if key in x['cold_chain']),m=len(a)))
     return out
