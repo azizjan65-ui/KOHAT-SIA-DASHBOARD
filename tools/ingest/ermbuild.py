@@ -11,8 +11,9 @@ REPO='/home/claude/kohat-sia-dashboard/'
 EXTRA={}; NMX={}
 CAMP='NID Dec 2026'; PREV=['SNID Sep','SNID Nov']
 import os
-DAY=int(os.environ.get('ERMDAY','1')); DS=str(DAY)
-DAYLBL=['12 Dec 2026','13 Dec 2026','14 Dec 2026'][DAY-1]; DAYLONG=['Saturday, 12 December 2026','Sunday, 13 December 2026','Monday, 14 December 2026'][DAY-1]
+DAY=os.environ.get('ERMDAY','1'); DSET=set(DAY); DAYI={int(c) for c in DAY}; DAYTXT='Day-'+'+'.join(sorted(DAY)) if len(DAY)>1 else 'Day-'+DAY
+_L={'1':('12 Dec 2026','Saturday, 12 December 2026'),'2':('13 Dec 2026','Sunday, 13 December 2026'),'12':('12-13 Dec 2026','12-13 December 2026 (cumulative)')}
+DAYLBL,DAYLONG=_L[DAY]
 DISTS=['HANGU','KARAK','KOHAT','KURRAM','ORAKZAI']
 NAVY='122B45';TEAL='0E6B62';GREEN='1E8449';RED='C0392B'
 def norm(s): return re.sub(r'[^A-Z0-9]','',(s or '').upper())
@@ -20,8 +21,8 @@ def norm(s): return re.sub(r'[^A-Z0-9]','',(s or '').upper())
 # ---------- data ----------
 dec_icm=load('/tmp/nd/ICM NID DEC*/*.csv'); nov_icm=load('/tmp/nv/ICM SNID*/*.csv')
 dec_aic=load('/tmp/nd/ICM AIC*/*.csv'); dec_team=load('/tmp/nd/ICM Team*/*.csv')
-dec_icm=[x for x in dec_icm if x['g1_dayofwork']==DS]; nov_icm=[x for x in nov_icm if x['g1_dayofwork']==DS]
-dec_aic=[x for x in dec_aic if x['g1_Cday']==DS]; dec_team=[x for x in dec_team if x['g1_day']==DS]
+dec_icm=[x for x in dec_icm if x['g1_dayofwork'] in DSET]; nov_icm=[x for x in nov_icm if x['g1_dayofwork'] in DSET]
+dec_aic=[x for x in dec_aic if x['g1_Cday'] in DSET]; dec_team=[x for x in dec_team if x['g1_day'] in DSET]
 s=open(REPO+'index.html',encoding='utf-8').read();i=s.find('const DATA=')+11;DATA,_=json.JSONDecoder().raw_decode(s[i:])
 UCDISP={}  # (dist,norm)->display
 UCLIST=collections.defaultdict(dict)
@@ -31,12 +32,12 @@ for x in DATA['uc']:
 def ucname(d,raw): return UCDISP.get((d,norm(raw)),raw.title())
 
 def relabel(prs):
-    if DAY==1: return
+    if DAY=='1': return
     def fx(tf):
         for p in tf.paragraphs:
             for r in p.runs:
                 t=r.text
-                if 'Day-1' in t or 'DAY-1' in t or 'Day 1' in t: r.text=t.replace('Day-1',f'Day-{DAY}').replace('DAY-1',f'DAY-{DAY}').replace('Day 1',f'Day {DAY}')
+                if re.search(r'Day-1|DAY-1|Day 1',t): r.text=re.sub(r'Day 1(?!\d)',DAYTXT.replace('-',' '),re.sub(r'DAY-1(?![+\d])',DAYTXT.upper(),re.sub(r'Day-1(?![+\d])',DAYTXT,t)))
     def walk(shs):
         for sh in shs:
             if sh.shape_type==6: walk(sh.shapes)
@@ -96,7 +97,7 @@ def new_slide(prs,tmpl,title,sub,part,dist,pg=0):
     for sh in list(tmpl.shapes)[:8]: sl.shapes._spTree.append(copy.deepcopy(sh._element))
     sh=list(sl.shapes)
     set_tf(sh[2].text_frame,title); set_tf(sh[3].text_frame,sub); set_tf(sh[4].text_frame,part)
-    set_tf(sh[5].text_frame,f'ERM DAY-{DAY} · {DAYLBL}'); set_tf(sh[6].text_frame,f'{dist.title()} · {CAMP} · End-of-day review'); set_tf(sh[7].text_frame,str(pg))
+    set_tf(sh[5].text_frame,f'ERM {DAYTXT.upper()} · {DAYLBL}'); set_tf(sh[6].text_frame,f'{dist.title()} · {CAMP} · End-of-day review'); set_tf(sh[7].text_frame,str(pg))
     return sl
 def tb(sl,x,y,w,h,text,sz=11,bold=False,color='5F6B7A',align=PP_ALIGN.LEFT):
     t=sl.shapes.add_textbox(Emu(x),Emu(y),Emu(w),Emu(h)); tf=t.text_frame; tf.word_wrap=True
@@ -306,9 +307,9 @@ def build(d):
     tb(s17,457200,1120000,11200000,500000,f'{tot[2]} of {tot[0]} UCs are below the 90% ICM recall benchmark',24,True,RED if tot[2] else GREEN)
     import charts as _c17
     def _ucset(rnd):
-        if DAY!=1:
+        if DAY!='1':
             import glob as _g
-            rows_=nov_icm if 'Nov' in rnd else [x for x in load('/tmp/icx/ICM SNID Sep 2026/*.csv') if x['g1_dayofwork']==DS]
+            rows_=nov_icm if 'Nov' in rnd else [x for x in load('/tmp/icx/ICM SNID Sep 2026/*.csv') if x['g1_dayofwork'] in DSET]
             by_=collections.defaultdict(list)
             for x in rows_:
                 if x['district_name']==d: by_[x['uc_name']].append(x)
@@ -361,7 +362,7 @@ def build(d):
         old={}
         fld='nt' if key=='team_miss_house' else 'tv'
         for x in DATA['icmn']:
-            if x['r']=='SNID Sep 2026' and x['d']==d and x['y']==DAY and x[fld]>0:
+            if x['r']=='SNID Sep 2026' and x['d']==d and x['y'] in DAYI and x[fld]>0:
                 kk=norm(x['u']); t0=old.get(kk,(x['t'].title(),x['u'],0)); old[kk]=(t0[0],t0[1],str(int(int(t0[2])+x[fld])))
         ucs=set(); rows_=[]
         nov_by=collections.defaultdict(float)

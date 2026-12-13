@@ -1,8 +1,8 @@
 import sys; sys.path.insert(0,'/home/claude')
 from ermbuild import *
 import glob
-cat_rows=[x for x in load('/tmp/nd/ICM Catchup/*.csv') if x['g1_dayofwork']==DS]
-SEPR=[x for x in DATA['icm'] if x['r']=='SNID Sep 2026' and x['y']==DAY]
+cat_rows=[x for x in load('/tmp/nd/ICM Catchup/*.csv') if x['g1_dayofwork'] in DSET]
+SEPR=[x for x in DATA['icm'] if x['r']=='SNID Sep 2026' and x['y'] in DAYI]
 def tkey(t): return norm(t)
 def tdisp(d,u,t):
     v=UCLIST[d].get(norm(u));return v[1] if v else t.title()
