@@ -151,9 +151,9 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
     slides.append(sl)
     return slides
 
-def dec_summary(d,DATA):
-    f=RDIR+'Export_tbl_controlroom NID Dec 2026.csv'
-    prof={x['k']:x for x in DATA['prof'] if x['r']=='NID Dec 2026'}
+def dec_summary(d,DATA,rnd='NID Dec 2026'):
+    f=RDIR+f'Export_tbl_controlroom {rnd}.csv'
+    prof={x['k']:x for x in DATA['prof'] if x['r']==rnd}
     rr=[x for x in csv.DictReader(open(f,encoding='utf-8-sig')) if x['District']==d and x['Cday'] in __import__('ermbuild').DSET and x['District']+'|'+_norm(x['UC']) in prof]
     if not rr: return None
     g=lambda c:sum(_n(x[c]) for x in rr)

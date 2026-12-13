@@ -22,7 +22,8 @@ def norm(s): return re.sub(r'[^A-Z0-9]','',(s or '').upper())
 dec_icm=load('/tmp/nd/ICM NID DEC*/*.csv'); nov_icm=load('/tmp/nv/ICM SNID*/*.csv')
 dec_aic=load('/tmp/nd/ICM AIC*/*.csv'); dec_team=load('/tmp/nd/ICM Team*/*.csv')
 dec_icm=[x for x in dec_icm if x['g1_dayofwork'] in DSET]; nov_icm=[x for x in nov_icm if x['g1_dayofwork'] in DSET]
-dec_aic=[x for x in dec_aic if x['g1_Cday'] in DSET]; dec_team=[x for x in dec_team if x['g1_day'] in DSET]
+PSET={'2'} if DAY=='12' else DSET
+dec_aic=[x for x in dec_aic if x['g1_Cday'] in PSET]; dec_team=[x for x in dec_team if x['g1_day'] in PSET]
 s=open(REPO+'index.html',encoding='utf-8').read();i=s.find('const DATA=')+11;DATA,_=json.JSONDecoder().raw_decode(s[i:])
 UCDISP={}  # (dist,norm)->display
 UCLIST=collections.defaultdict(dict)
@@ -45,7 +46,11 @@ def relabel(prs):
             if getattr(sh,'has_table',False) and sh.has_table:
                 for r in sh.table.rows:
                     for c in r.cells: fx(c.text_frame)
-    for sl in prs.slides: walk(sl.shapes)
+    for sl in prs.slides:
+        if DAY=='12' and any(sh.has_text_frame and sh.text_frame.text.strip().startswith('PART 3') for sh in sl.shapes):
+            DT=DAYTXT; globals()['DAYTXT']='Day-2'
+            walk(sl.shapes); globals()['DAYTXT']=DT
+        else: walk(sl.shapes)
 def D(rows,d,key='district_name'): return [x for x in rows if x[key]==d]
 def fmt(v): return f"{int(round(v)):,}"
 def pct(a,b,dp=0): return '' if not b else f"{100*a/b:.{dp}f}%"
@@ -170,6 +175,7 @@ def build(d):
     hdr=sl[13]   # template header slide
     dn=d.title()
     di=D(dec_icm,d); ni=D(nov_icm,d); S=icm_stats(di); N=icm_stats(ni)
+    SS=icm_stats(D([x for x in load('/tmp/icx/ICM SNID Sep 2026/*.csv') if x['g1_dayofwork'] in DSET],d)) if DAY!='1' else None
     # ---- old values for Sep column ----
     oldsum={}
     for sh in sl[13].shapes:
@@ -193,6 +199,7 @@ def build(d):
             for r in list(t.rows)[1:]:
                 k=r.cells[1].text
                 sep=r.cells[3].text
+                if SS: sep={'Total clusters taken':fmt(SS['cl']),'Total children checked':fmt(SS['ch']),'Total vaccinated children':fmt(SS['vac']),'Total missed':fmt(SS['miss']),'% on recall':pct(SS['vac'],SS['ch']),'Seen %':pct(SS['fm'],SS['seen']),'Missed (team did not visit house)':fmt(SS['nt']),'Team visited but missed child (TVBMC)':fmt(SS['tv']),'Fake finger marking (FFM)':fmt(SS['ffm'])}[k]
                 cell_set(r.cells[2],sep); cell_set(r.cells[3],nov14[k]); cell_set(r.cells[4],dec14[k])
                 v=dec14[k]
                 ok=None
@@ -229,7 +236,7 @@ def build(d):
                 k=(c or '')+'|'+r.cells[1].text if c else '|'+r.cells[1].text
                 k2=k if k in b_dec else (cat+'|'+r.cells[1].text)
                 if k2 not in b_dec: k2='|'+r.cells[1].text
-                cell_set(r.cells[2],r.cells[3].text); cell_set(r.cells[3],b_nov[k2]); cell_set(r.cells[4],b_dec[k2])
+                cell_set(r.cells[2],brk(SS)[k2] if SS else r.cells[3].text); cell_set(r.cells[3],b_nov[k2]); cell_set(r.cells[4],b_dec[k2])
     # ---- breakdown slide: widen rows, highlight issues, add issues panel ----
     def _num(t):
         try: return float(t.replace(',','').replace('%','').strip())
@@ -639,6 +646,7 @@ def build(d):
             _Paragraph(newp,p0._parent).runs[0].text=ln
     # ---- coverage slides 3,4: shift & fill Dec ----
     import cov as _c; DSUM=_c.dec_summary(d,DATA)
+    SSEP=_c.dec_summary(d,DATA,'SNID Sep 2026') if DAY!='1' else None; SNOV=_c.dec_summary(d,DATA,'SNID Nov 2026') if DAY!='1' else None
     f0=lambda x:f'{x:,.0f}'
     DMAP=lambda S:{'Daily Target (HH)':f0(S['tg']),'Coverage (HH)':f0(S['hh']),'Same day coverage – missed children':f0(S['sd']),'Total coverage (HH)':f0(S['tot']),'% Total HH coverage':f"{S['pct']:.1f}%",'MMP covered':f0(S['mmp']),'Guests covered':f0(S['guests']),'Vaccinated at school':f0(S['school']),'Vaccinated in streets':f0(S['streets']),'Vaccinated at transit points':f0(S['transit']),'Vaccinated at fixed centres':f0(S['fixed']),'Recorded NA':f0(S['recna']),'Recorded refusals':f0(S['recref']),'Total recorded missed':f0(S['rec']),'Covered NA':f0(S['covna']),'Covered refusals':f0(S['covref']),'Total covered missed':f0(S['sd']),'% Same-day missed coverage':f"{S['sdpct']:.1f}%",'Still NA':f0(S['sna']),'Still refusals':f0(S['sref']),'Total still missed':f0(S['still']),'% Still missed against recorded':f"{S['stillrec']:.1f}%",'% Still missed against HH target':f"{S['stilltg']:.2f}%",'Zero dose children':f0(S['zero'])}
     for idx in (2,3):
@@ -657,6 +665,10 @@ def build(d):
                         c4._tc.append(ntc)
                         rrun=c3.text_frame.paragraphs[0].runs; bd=bool(rrun and rrun[0].font.bold)
                         cell_set(c4,v,color='1F2A37',bold=bd)
+                    if DAY!='1':
+                        for cc_,S_ in ((2,SSEP),(3,SNOV)):
+                            vv_=S_ and DMAP(S_).get(lab)
+                            if vv_ is not None: cell_set(r.cells[cc_],vv_)
                     rule={'% Total HH coverage':lambda x:x>=95,'% Same-day missed coverage':lambda x:x>=40,'% Still missed against recorded':lambda x:x<=5,'% Still missed against HH target':lambda x:x<=0.75}.get(lab)
                     if rule:
                         for cc in (2,3,4):
