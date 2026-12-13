@@ -74,3 +74,8 @@ def chunks(n,cap=20,per_slide=2):
 def uc_chart_slide(sl,items,thr,fs=12,axmax=115,fmt='0.0"%"',top=1620000,bottom=6200000):
     """items: [(name,val)] sorted; draws 1 or 2 charts"""
     return None
+
+def stack100(sl,x,y,w,h,cats,ach,notach,fs=12,gap=45):
+    """horizontal 100% stacked bar: achieved (green) + not achieved (red); zero segments unlabeled"""
+    ch=multi(sl,x,y,w,h,cats,[('Achieved the benchmark',ach),('Did not achieve',notach)],[GREEN,RED],kind='bar',fmt='0"%";;',fs=fs,axmax=100,stacked=True,legend=True,gap=gap)
+    return ch

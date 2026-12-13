@@ -111,7 +111,7 @@ def recolor_chart(chart,cats,vals,thr,pctfmt=True):
     x=ser._element
     for dpt in x.findall('{http://schemas.openxmlformats.org/drawingml/2006/chart}dPt'): x.remove(dpt)
     for i,v in enumerate(vals):
-        pt=ser.points[i]; pt.format.fill.solid(); pt.format.fill.fore_color.rgb=RGBColor.from_string(GREEN if v>=thr else RED)
+        pt=ser.points[i]; pt.format.fill.solid(); pt.format.fill.fore_color.rgb=RGBColor.from_string(GREEN if v>=(thr[i] if isinstance(thr,(list,tuple)) else thr) else RED)
 
 def drop_slides(prs,idxs):
     lst=prs.slides._sldIdLst; ids=list(lst)
@@ -287,7 +287,10 @@ def build(d):
     rows.append(['District total',tot[0],tot[1],tot[2],pct(tot[2],tot[0])])
     s17=new_slide(prs,hdr,'Share of UCs below 90% ICM recall · Day-1',f'{CAMP} · Day-1 · by tehsil','PART 2 · ICM',dn)
     tb(s17,457200,1120000,11200000,500000,f'{tot[2]} of {tot[0]} UCs are below the 90% ICM recall benchmark',24,True,RED if tot[2] else GREEN)
-    _nr=len(rows)+1; _rh=min(700000,int(4000000/_nr)); _sz=20 if _rh>=560000 else 17
+    import charts as _c17
+    _cats=[f'{r[0]} ({r[1]} UCs)' if r[0]!='District total' else f'District ({r[1]} UCs)' for r in rows]
+    _bel=[round(100*r[3]/r[1]) if r[1] else 0 for r in rows]
+    _c17.stack100(s17,457200,1700000,6300000,4450000,_cats,[100-b_ for b_ in _bel],_bel,fs=13,gap=50)
     def _cf(i,j,v):
         r_=rows[i]; tot_=r_[0]=='District total'
         if j==3 and r_[3]>0: return {'color':RED,'bold':True}
@@ -297,8 +300,9 @@ def build(d):
             if p_>0: return {'fill':'F8D7D3','color':RED,'bold':True}
             return {'fill':'D5F0DD','color':GREEN,'bold':True}
         if tot_: return {'bold':True}
-    add_table(s17,['Tehsil','Total UCs monitored','# UCs achieved 90%','# UCs below benchmark','% of UCs below the benchmark'],rows,[2500000,2100000,2100000,2250000,2347120],top=1800000,rowh=_rh,sz=_sz,cellfn=_cf)
-    tb(s17,457200,6260000,11000000,300000,'Monitored = UCs with data for Day-1. Red shading marks tehsils with UCs below the benchmark; dark red = half or more of the UCs.',11)
+    _rh=min(560000,int(3900000/(len(rows)+1)))
+    add_table(s17,['Tehsil','UCs monitored','# achieved 90%','# below','% below'],rows,[1450000,950000,950000,800000,800000],top=1800000,rowh=_rh,sz=13,cellfn=_cf,left=6900000)
+    tb(s17,457200,6260000,11000000,300000,'Green = UCs that achieved the 90% ICM recall benchmark, red = UCs below it. Monitored = UCs with data for Day-1.',11)
     new.append(s17)
     # no ICM cluster
     got={norm(u) for u in byuc}
@@ -317,7 +321,10 @@ def build(d):
             for c_ in range(cols):
                 part=pg[c_*per:(c_+1)*per]
                 if part: add_table(s18,['UC','Tehsil'],part,[2800000,2600000],top=1600000,rowh=290000,sz=11,left=457200+c_*5700000)
-        new.append(s18)
+        if missing or pi>1: new.append(s18)
+        else:
+            for sh_ in s17.shapes:
+                if sh_.has_text_frame and sh_.text_frame.text.startswith('Green = UCs'): set_tf(sh_.text_frame,sh_.text_frame.text+' Every UC was assessed by ICM on Day-1.')
     # NT / TVBMC by UC
     def uc_tables(n_old,key,title,label):
         old={}
@@ -342,41 +349,68 @@ def build(d):
             if k in disp: ucn,teh_=disp[k][0],disp[k][1]
             rows_.append([teh_,ucn,sep,nov,dec])
         rows_.sort(key=lambda r:(-r[4],-r[3],r[1]))
-        def cf(i,j,v):
-            if j<2: return None
-            v=int(v)
-            if v==0: return {'color':'9AA5B1'}
-            if v>=10: return {'fill':'E6A19A','bold':True}
-            if v>=3: return {'fill':'F4C7C1'}
-            return {'fill':'FBE6E3'}
-        pages=[]
-        chunk=11
+        return rows_
+    def _cf(i,j,v):
+        if j<2: return None
+        v=int(v)
+        if v==0: return {'color':'9AA5B1'}
+        if v>=10: return {'fill':'E6A19A','bold':True}
+        if v>=3: return {'fill':'F4C7C1'}
+        return {'fill':'FBE6E3'}
+    def _body(rows_):
+        body=[]
+        for r in rows_:
+            st='Repeated' if r[4]>0 and r[3]>0 else 'New in Dec' if r[4]>0 else 'Improved' if r[3]>0 else 'Earlier SIA'
+            body.append(r+[st])
+        body.append(['Total','',sum(r[2] for r in rows_),sum(r[3] for r in rows_),sum(r[4] for r in rows_),''])
+        return body
+    def _draw(s_,body,label,top,rh_,sz_):
+        def cf2(i,j,v):
+            if body[i][0]=='Total': return {'fill':'DCE6EE','color':NAVY,'bold':True}
+            if j==5:
+                return {'color':RED,'bold':True,'fill':'F8D7D3'} if v in('Repeated','New in Dec') else {'color':GREEN,'bold':True} if v=='Improved' else {'color':'9AA5B1'}
+            if j==4 and int(v)>0: return {'fill':'E6A19A' if int(v)>=3 else 'F4C7C1','color':'7B1D14','bold':True}
+            if j>=2: return _cf(i,j,v)
+        add_table(s_,['Tehsil','UC']+[f'{p} {label}' for p in PREV]+[f'{CAMP[:-5]} {label}','Status'],body,[1900000,2500000,1650000,1650000,1750000,1820000],top=top,rowh=rh_,sz=sz_,cellfn=cf2)
+    LEG='Status: Repeated = reported in Nov and Dec · New in Dec · Improved = reported in Nov, none in Dec. Shading: light 1–2 · medium 3–9 · dark 10+.'
+    def _head(rows_,label):
+        nd=sum(1 for r in rows_ if r[4]>0); tdc=sum(r[4] for r in rows_)
+        return (f'{nd} UCs reported {label} in {CAMP[:-5]}: {tdc:,} children in total',RED) if nd else (f'No {label} reported in {CAMP[:-5]} Day-1',GREEN)
+    def render_uc(rows_,title,label):
+        pages=[]; chunk=15
         for pi in range(0,max(1,len(rows_)),chunk):
             part=rows_[pi:pi+chunk]
             s_=new_slide(prs,hdr,title+(' (continued)' if pi else ''),f'{label} by UC · most recent 3 SIAs · highest in {CAMP} first','PART 2 · ICM',dn)
             if part:
-                nd=sum(1 for r in rows_ if r[4]>0); tdc=sum(r[4] for r in rows_)
-                if pi==0:
-                    if nd: tb(s_,457200,1110000,11200000,420000,f'{nd} UCs reported {label} in {CAMP[:-5]}: {tdc:,} children in total',17,True,RED)
-                    else: tb(s_,457200,1110000,11200000,420000,f'No {label} reported in {CAMP[:-5]} Day-1',17,True,GREEN)
+                if pi==0: t_,c_=_head(rows_,label); tb(s_,457200,1110000,11200000,420000,t_,17,True,c_)
                 else: tb(s_,457200,1110000,11200000,420000,f'{label} by UC (continued)',17,True,NAVY)
-                body=[]
-                for r in part:
-                    st='Repeated' if r[4]>0 and r[3]>0 else 'New in Dec' if r[4]>0 else 'Improved' if r[3]>0 else 'Earlier SIA'
-                    body.append(r+[st])
-                rh_=min(540000,int(4500000/(len(body)+1))); sz_=16 if rh_>=470000 else 14 if rh_>=400000 else 13
-                def cf2(i,j,v,body=body):
-                    if j==5:
-                        return {'color':RED,'bold':True,'fill':'F8D7D3'} if v in('Repeated','New in Dec') else {'color':GREEN,'bold':True} if v=='Improved' else {'color':'9AA5B1'}
-                    if j==4 and int(v)>0: return {'fill':'E6A19A' if int(v)>=3 else 'F4C7C1','color':'7B1D14','bold':True}
-                    if j>=2: return cf(i,j,v)
-                add_table(s_,['Tehsil','UC']+[f'{p} {label}' for p in PREV]+[f'{CAMP[:-5]} {label}','Status'],body,[1900000,2500000,1650000,1650000,1750000,1820000],top=1600000,rowh=rh_,sz=sz_,cellfn=cf2)
+                last=pi+chunk>=len(rows_)
+                body=_body(part) if last else [r+[''] for r in part]
+                if last and pi>0:   # total row of the whole list
+                    body[-1]=['Total (all UCs)','',sum(r[2] for r in rows_),sum(r[3] for r in rows_),sum(r[4] for r in rows_),'']
+                rh_=min(540000,int(4650000/(len(body)+1))); sz_=16 if rh_>=470000 else 14 if rh_>=400000 else 13 if rh_>=330000 else 12
+                if not last: body=[r[:5]+[('Repeated' if r[4]>0 and r[3]>0 else 'New in Dec' if r[4]>0 else 'Improved' if r[3]>0 else 'Earlier SIA')] for r in part]
+                _draw(s_,body,label,1600000,rh_,sz_)
             else: tb(s_,457200,1300000,11000000,500000,f'No {label} reported in the last 3 SIAs.',18,True,GREEN)
-            tb(s_,457200,6260000,11200000,300000,'Status: Repeated = reported in Nov and Dec · New in Dec · Improved = reported in Nov, none in Dec. Shading: light 1–2 · medium 3–9 · dark 10+.',11)
+            tb(s_,457200,6260000,11200000,300000,LEG,11)
             pages.append(s_)
         return pages
-    new+=uc_tables(19,'team_miss_house','UC-wise NTs reported · Day-1','NTs')
-    new+=uc_tables(20,'team_miss_child','UC-wise TVBMCs reported · Day-1','TVBMCs')
+    nt_rows=uc_tables(19,'team_miss_house','UC-wise NTs reported · Day-1','NTs')
+    tv_rows=uc_tables(20,'team_miss_child','UC-wise TVBMCs reported · Day-1','TVBMCs')
+    if nt_rows and tv_rows and len(nt_rows)+len(tv_rows)<=12:
+        s_=new_slide(prs,hdr,'UC-wise NTs and TVBMCs reported · Day-1',f'NTs and TVBMCs by UC · most recent 3 SIAs · highest in {CAMP} first','PART 2 · ICM',dn)
+        y=1110000
+        avail=6150000-1110000-2*420000
+        rh_=min(430000,int(avail/(len(nt_rows)+len(tv_rows)+4)))
+        sz_=14 if rh_>=380000 else 12
+        for rws,lab in ((nt_rows,'NTs'),(tv_rows,'TVBMCs')):
+            t_,c_=_head(rws,lab); tb(s_,457200,y,11200000,380000,t_,15,True,c_)
+            body=_body(rws); _draw(s_,body,lab,y+400000,rh_,sz_); y+=400000+rh_*(len(body)+1)+110000
+        tb(s_,457200,6260000,11200000,300000,LEG,11)
+        new.append(s_)
+    else:
+        new+=render_uc(nt_rows,'UC-wise NTs reported · Day-1','NTs')
+        new+=render_uc(tv_rows,'UC-wise TVBMCs reported · Day-1','TVBMCs')
     # cadre
     def grp(x):
         t=x['designation_title']
@@ -412,13 +446,15 @@ def build(d):
         if c.startswith('cc:'):
             a_=[x for x in rows_ if x.get('cold_chain','')!='']; return 100*sum(1 for x in a_ if c[3:] in x['cold_chain'])/max(1,len(a_))
         return 100*sum(1 for x in rows_ if x[c]=='1')/max(1,sum(1 for x in rows_ if x[c] in('0','1')))
-    def rank_slide(sli,vals_names,nrows,label,unit):
+    def rank_slide(sli,vals_names,nrows,label,unit,bm=None,note=''):
+        bm=bm or (lambda nm:100.0)
         # vals_names: list (name,pct) ; charts: [weak, strong]
         vs=sorted(vals_names,key=lambda a:a[1]); ch=[sh for sh in sli.shapes if sh.has_chart]
         kw=len(list(ch[0].chart.plots[0].categories)); weak=vs[:kw]; strong=vs[kw:]
-        recolor_chart(ch[0].chart,[a[0] for a in weak],[round(a[1],1) for a in weak],95)
-        recolor_chart(ch[1].chart,[a[0] for a in strong[::-1]][:len(strong)],[round(a[1],1) for a in strong[::-1]],95)
-        meet=sum(1 for a in vs if a[1]>=95)
+        recolor_chart(ch[0].chart,[a[0] for a in weak],[round(a[1],1) for a in weak],[bm(a[0]) for a in weak])
+        recolor_chart(ch[1].chart,[a[0] for a in strong[::-1]][:len(strong)],[round(a[1],1) for a in strong[::-1]],[bm(a[0]) for a in strong[::-1]])
+        if note: replace_all(sli,[('green meets the benchmark, red does not',note)])
+        meet=sum(1 for a in vs if round(a[1],1)>=bm(a[0]))
         txt=[sh for sh in sli.shapes if sh.has_text_frame]
         for k,sh in enumerate(txt):
             t=sh.text_frame.text
@@ -426,32 +462,33 @@ def build(d):
             if t.startswith('indicators meet') and k>0: set_tf(txt[k-1].text_frame,f'{meet} of {len(vs)}')
             if t.startswith('weakest:') and k>0: set_tf(txt[k-1].text_frame,f'{vs[0][1]:.1f}%'); set_tf(sh.text_frame,f'weakest: {vs[0][0]}')
     if ai:
-        rank_slide(sl[24],[(nm,100*sum(1 for x in ai if f(x))/len(ai)) for nm,f in AIC_IND],len(ai),'AICs monitored','AIC')
+        rank_slide(sl[24],[(nm,100*sum(1 for x in ai if f(x))/len(ai)) for nm,f in AIC_IND],len(ai),'AICs monitored','AIC',note='green meets the 100% benchmark, red is below 100%')
     else: pass
     if tm:
-        rank_slide(sl[29],[(nm,tm_pct(tm,c)) for nm,c in TEAM_IND],len(tm),'Teams monitored','team')
+        rank_slide(sl[29],[(nm,tm_pct(tm,c)) for nm,c in TEAM_IND],len(tm),'Teams monitored','team',bm=lambda nm:80.0 if nm=='Female' else 100.0,note='green meets the benchmark (100%; Female 80%), red does not')
     # issues
     def issue_slides(secs,title,hdrcols,pageprefix):
         # secs: list of (name,count_label,rows)
-        pages=[];cur=[];used=0;cap=15
+        pages=[];cur=[];used=0;cap=19
         out=[]
         for name,unit,rws in secs:
             if not rws: continue
             i=0; first=True
             while i<len(rws):
-                room=cap-used-2
+                ov=2 if not cur else 1
+                room=cap-used-ov
                 if room<2:
-                    out.append(cur);cur=[];used=0;room=cap-2
+                    out.append(cur);cur=[];used=0;ov=2;room=cap-2
                 take=rws[i:i+room]
-                cur.append((name+('' if first else ' (continued)'),(f'{len(rws)} {unit}' if len(rws)!=1 else f'1 {unit[:-1]}'),take)); used+=2+len(take); i+=len(take); first=False
+                cur.append((name+('' if first else ' (continued)'),(f'{len(rws)} {unit}' if len(rws)!=1 else f'1 {unit[:-1]}'),take)); used+=ov+len(take); i+=len(take); first=False
         if cur: out.append(cur)
         slides=[]
         for k,page in enumerate(out):
             s_=new_slide(prs,hdr,title+('' if k==0 else f' ({k+1})'),f'{CAMP} · Day-1 only','PART 3 · PROCESS INDICATORS',dn)
             rowsx=[];meta=[]
-            for name,cnt,rws in page:
+            for gi_,(name,cnt,rws) in enumerate(page):
                 rowsx.append([name]+['']*(len(hdrcols)-2)+[cnt]); meta.append('sec')
-                rowsx.append(hdrcols); meta.append('hdr')
+                if gi_==0: rowsx.append(hdrcols); meta.append('hdr')
                 for r_ in rws: rowsx.append(r_); meta.append('d')
             ncol=len(hdrcols); w=11247120; cw=[2700000]+[ (w-2700000)//(ncol-1)]*(ncol-1)
             def cf(i,j,v):
@@ -459,7 +496,7 @@ def build(d):
                 if m=='sec': return {'fill':TEAL,'color':'FFFFFF','bold':True}
                 if m=='hdr': return {'fill':'DCE6EE','color':NAVY,'bold':True}
             # header row of table unused -> use first row as 'header' with dummy: we pass header=hdrcols but hide
-            t=add_table(s_,hdrcols,rowsx,cw,top=1130000,rowh=340000,sz=11,cellfn=cf)
+            t=add_table(s_,hdrcols,rowsx,cw,top=1130000,rowh=265000,sz=11,cellfn=cf)
             tbl=t._tbl; tbl.remove(tbl.tr_lst[0])  # drop dummy header row
             for ri,m in enumerate(meta):
                 if m=='sec':
@@ -580,9 +617,9 @@ def bump(prs):
 def assemble(d):
     prs,sl,new,aic_sl,team_sl,sl0=build(d)
     # new = [s17,s18,NT pages...,TV pages...,s21]
-    s17,s18=new[0],new[1]; s21=new[-1]; mid=new[2:-1]
+    s17=new[0]; s21=new[-1]; nc=[x for x in new[1:-1] if any(sh.has_text_frame and sh.text_frame.text.startswith('UCs with no ICM cluster') for sh in x.shapes)]; mid=[x for x in new[1:-1] if all(x is not y for y in nc)]; s18=nc
     import cov as _cov; P1=_cov.part1(d,prs,sl[13],None,DATA,slide4=sl[3])
-    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17,s18]+mid+[s21,sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
+    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17]+s18+mid+[s21,sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
     drop=[i for i,x in enumerate(sl0) if all(x is not o for o in order)]
     # reorder first (needs all slides), then drop
     allsl=order+[sl0[i] for i in drop]
