@@ -403,11 +403,11 @@ def build(d):
       ('Finger markers',lambda x:x['is_finger_marker']=='1'),('Supervisor supported teams',lambda x:x['g1_sup_suprvsn']=='1'),('Name and ID match',lambda x:x['g_name_match']=='1'),
       ('Microplan updated',lambda x:x['is_microplan_u_copy']=='1'),('Checklist completed',lambda x:x['g1_Comp_tm_hhform']=='1'),('Quality of the IPC skills of the supervisor',lambda x:n(x['g_ipc_team'])>=1)]
     tm=D(dec_team,d)
-    TEAM_IND=[('Female','g1_team_composition_female'),('Adult','g1_team_composition_adult'),('Name matches ID','g1_NamesMP_match'),('Quality of markers','g1_quality_marker'),('Training','g1_T_memTrained'),
-      ('Cold chain: approved vaccine carrier','cc:NEOC approved'),('Cold chain: lid and seal properly','cc:Lid and seal'),('Cold chain: no water inside carrier','cc:No water'),
-      ('Dry','g1_opv_dry_dry'),('Valid VVM','g1_opv_dry_valid_vvm'),('Intact label','g1_opv_dry_intact'),('Vial properly recapped','g1_opv_dry_re_capped'),('Vacc. children matched with doses','g1_matched_admin_team'),
-      ('Tally sheet filling','g1_t_sheet_accurate'),('Team administered Vitamin-A','g1_vitamin_a'),('Record of missed children','g1_T_recordedMissed'),('Location in route map','g1_T_mapAvailable'),('Proper workload','g1_Tworkload'),
-      ('Asking newborn, NA, SC','g2_T_chiledAwayHome'),('Asking for AFP & RI','g2_T_rmAFP'),('Marker used for FM only','g2_T_markerUsed'),('Marking FM fully','g2_T_CfMarked'),('Minimizing vaccine wastage','g2_T_childVaccinatedToday')]
+    TEAM_IND=[('Female','g1_team_composition_female'),('Adult','g1_team_composition_adult'),('Name Matches ID','g1_NamesMP_match'),('Quality of Markers','g1_quality_marker'),('Training','g1_T_memTrained'),
+      ('Cold Chain- approved Vaccine carrier','cc:NEOC approved'),('Cold Chain- lid and seal properly','cc:Lid and seal'),('Cold Chain- no water inside carrier','cc:No water'),
+      ('Dry','g1_opv_dry_dry'),('Valid VVM','g1_opv_dry_valid_vvm'),('Intact Label','g1_opv_dry_intact'),('Vial Properly Recapped','g1_opv_dry_re_capped'),('Vacc. Children matched with doses','g1_matched_admin_team'),
+      ('Tally Sheet filling','g1_t_sheet_accurate'),('Team administered Vitamin-A','g1_vitamin_a'),('Record of Missed Children','g1_T_recordedMissed'),('Location in Route Map','g1_T_mapAvailable'),('Proper Workload','g1_Tworkload'),
+      ('Asking Newborn, NA, SC','g2_T_chiledAwayHome'),('Asking for AFP & RI','g2_T_rmAFP'),('Marker Used for FM Only','g2_T_markerUsed'),('Marking FM fully','g2_T_CfMarked'),('Minimizing Vaccine Wastage','g2_T_childVaccinatedToday')]
     def tm_pct(rows_,c):
         if c.startswith('cc:'):
             a_=[x for x in rows_ if x.get('cold_chain','')!='']; return 100*sum(1 for x in a_ if c[3:] in x['cold_chain'])/max(1,len(a_))
@@ -479,8 +479,8 @@ def build(d):
       ('AICs without vaccine carrier',lambda x:x['is_vacc_carrier']=='0'),('AICs without OPV vials',lambda x:x['is_opv_vials']=='0'),('AICs without cold chain maintained',lambda x:x['is_coldchain_within_vacc_cntr']=='0'),('AICs with poor IPC skills',lambda x:n(x['g_ipc_team'])==0)]
     secs=[(nm,'AICs',[ucrow(x,x['g1_supv_name'].strip()) for x in ai if f(x)]) for nm,f in aic_secs]
     aic_sl=issue_slides(secs,'AIC Monitoring – Major Issues',['UC','Monitor','Designation','AIC Name'],'')
-    team_secs=[('Teams not asking about NA and sleeping children','g2_T_chiledAwayHome'),('Teams not inquiring about AFP and EI zero dose','g2_T_rmAFP'),('Teams not using the marker','g2_T_markerUsed'),('Teams not finger-marking children','g2_T_CfMarked'),
-      ('Teams not recording missed children','g1_T_recordedMissed'),('Teams with an inaccurate tally sheet','g1_t_sheet_accurate'),('Teams not administering Vitamin-A','g1_vitamin_a'),('Teams not minimizing vaccine wastage','g2_T_childVaccinatedToday'),('Teams whose vaccinated children do not match the doses','g1_matched_admin_team')]
+    team_secs=[('Asking Newborn, NA, SC','g2_T_chiledAwayHome'),('Asking for AFP & RI','g2_T_rmAFP'),('Marker Used for FM Only','g2_T_markerUsed'),('Marking FM fully','g2_T_CfMarked'),
+      ('Record of Missed Children','g1_T_recordedMissed'),('Tally Sheet filling','g1_t_sheet_accurate'),('Team administered Vitamin-A','g1_vitamin_a'),('Minimizing Vaccine Wastage','g2_T_childVaccinatedToday'),('Vacc. Children matched with doses','g1_matched_admin_team')]
     secs=[]
     for nm,c in team_secs:
         rws=[[ucname(d,x['uc_name']),x['surveyor_name'].strip(),x['designation'] if False else x['designation_title'],x['g1_aic_name'].strip(),x['g1_team_no']] for x in tm if (c.startswith('cc:') and x.get('cold_chain','')!='' and c[3:] not in x['cold_chain']) or (not c.startswith('cc:') and x[c]=='0')]
