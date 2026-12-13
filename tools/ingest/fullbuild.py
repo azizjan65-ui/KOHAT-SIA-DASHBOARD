@@ -109,13 +109,14 @@ def full(d):
         order.append(s_)
         if re.match(r'^PART 2',t) or re.search(r'Summary of ICM performance|Breakdown of missed children during ICM',t) and False: pass
     # insert 21,22 after 'Breakdown of missed' slide; 26 after 'Share of UCs below 90%'; rest after 'Issues identified by cadre'
-    def ins(after_pat,new):
-        for i,s_ in enumerate(order):
-            if re.search(after_pat,title_of(s_)): order[i+1:i+1]=new; return
+    def ins(after_pat,new,last=False):
+        idx=[i for i,s_ in enumerate(order) if re.search(after_pat,title_of(s_))]
+        if idx:
+            i=idx[-1] if last else idx[0]; order[i+1:i+1]=new; return
         order.extend(new)
     ins(r'Breakdown of missed children during ICM',[ex['s21'],ex['s22']])
     ins(r'Share of UCs below 90% ICM recall',[ex['s26']])
-    ins(r'Issues identified by cadre',[ex['s33']]+ex['s34']+[ex['s38'],ex['s39']])
+    ins(r'Surveyors with no missed children|Issues identified by cadre',[ex['s33']]+ex['s34']+[ex['s38'],ex['s39']],last=True)
     allsl=order+[s_ for s_ in list(prs.slides) if all(s_ is not o for o in order)]
     reorder(prs,allsl)
     for k,s_ in enumerate(prs.slides,1):

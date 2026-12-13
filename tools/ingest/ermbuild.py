@@ -8,7 +8,7 @@ from pptx.enum.text import PP_ALIGN,MSO_ANCHOR
 from pptx.chart.data import CategoryChartData
 
 REPO='/home/claude/kohat-sia-dashboard/'
-EXTRA={}
+EXTRA={}; NMX={}
 CAMP='NID Dec 2026'; PREV=['SNID Sep','SNID Nov']
 DAYLBL='12 Dec 2026'; DAYLONG='Saturday, 12 December 2026'
 DISTS=['HANGU','KARAK','KOHAT','KURRAM','ORAKZAI']
@@ -443,6 +443,60 @@ def build(d):
     add_table(s21,['Cadre','Clusters monitored','Children seen','Recall %','# of HH missed by team (NT)','TVBMC children','FFM'],rows,[4300000,1200000,1200000,1100000,1450000,1200000,797120],top=1188720,rowh=520000,sz=14,cellfn=_cadre_cf)
     tb(s21,457200,6000000,11000000,300000,'Recall: green 90% or more, red below. NT, TVBMC and FFM: green = none reported, red = reported. Missed and poorly covered area counts are not part of the ICM cluster file.',11)
     new.append(s21)
+
+    # ---- ICM clusters with no missed children (2 slides) ----
+    def _nmok(v):
+        ch=sum(n(x['child_0_59']) for x in v);va=sum(n(x['child_0_59_vac']) for x in v);se=sum(n(x['total_seen']) for x in v);fm=sum(n(x['total_finger_mark']) for x in v)
+        return ch-va==0 and se==fm,ch,va,se,fm
+    def _heat(p):
+        t=min(1.0,p/50.0); a=(253,232,230); b=(229,115,107); c=''.join('%02X'%round(a[i]+(b[i]-a[i])*t) for i in range(3)); return {'fill':c,'color':'1F2A37','bold':True}
+    _cl=collections.defaultdict(list)
+    for x in di: _cl[x['unique_id']].append(x)
+    _cd=[]  # per cluster: designation, surveyor, uc, ok,ch,va,se,fm
+    for u_,v_ in _cl.items():
+        ok_,ch_,va_,se_,fm_=_nmok(v_); h_=v_[0]
+        _cd.append(dict(dg=h_['designation_title'].strip(),sv=h_['col_surveyor_name'].strip(),uc=ucname(d,h_['uc_name']),ok=ok_,ch=ch_,va=va_,se=se_,fm=fm_))
+    NM=[]
+    if _cd:
+        T=len(_cd); K=sum(1 for c_ in _cd if c_['ok']); U_=[c_ for c_ in _cd if c_['dg']=='UCMO']; O_=[c_ for c_ in _cd if c_['dg']!='UCMO']
+        row=lambda lab,L:[lab,len(L),sum(1 for c_ in L if c_['ok']),f"{100*sum(1 for c_ in L if c_['ok'])/len(L):.0f}%" if L else '–']
+        sA=new_slide(prs,hdr,'ICM clusters with no missed children · Day-1',f'{CAMP} · Day-1 ICM data · no missed child = all children checked were vaccinated and all seen had a finger mark','PART 2 · ICM',dn)
+        rA=[row(dn+' – all',_cd),row('UCMO',U_),row('All other cadres',O_)]
+        def cfA(i,j,v):
+            if j==3 and v!='–': return _heat(float(v.rstrip('%')))
+            if j==0: return {'bold':True}
+        add_table(sA,['Group','Clusters monitored','No missed children','% of clusters'],rA,[3600000,2500000,2600000,2547120],top=1150000,rowh=430000,sz=16,cellfn=cfA)
+        tb(sA,457200,3050000,11200000,330000,'By cadre (darker red = higher % of clusters with no missed children)',15,True,NAVY)
+        cg=collections.OrderedDict()
+        for c_ in sorted(_cd,key=lambda c_:c_['dg']): cg.setdefault(c_['dg'],[]).append(c_)
+        cr_=sorted(cg.items(),key=lambda kv:(-len(kv[1]),kv[0]))
+        top=cr_[:6]; rest=cr_[6:]
+        rB=[row(k,v) for k,v in top]
+        if rest: rB.append(row(f'Remaining cadres ({len(rest)} others)',[c_ for k,v in rest for c_ in v]))
+        def cfB(i,j,v):
+            if j==3 and v!='–': return _heat(float(v.rstrip('%')))
+            if j==0: return {'bold':True}
+        add_table(sB:=sA,['Cadre','Clusters','No missed children','% of clusters'],rB,[3600000,2500000,2600000,2547120],top=3400000,rowh=330000,sz=13,cellfn=cfB)
+        tb(sA,457200,6260000,11000000,300000,'Day-1 clusters only. UCMO = union council medical officer.',11)
+        NM.append(sA)
+        sv=collections.OrderedDict()
+        for c_ in _cd: sv.setdefault((c_['uc'],c_['sv'],c_['dg']),[]).append(c_)
+        R=[]
+        for (uc_,sv_,dg_),L in sv.items():
+            k_=sum(1 for c_ in L if c_['ok'])
+            if k_>0: R.append([uc_.upper(),(sv_.title() if sv_.islower() or sv_.isupper() else sv_),dg_[:22],len(L),k_,f'{100*k_/len(L):.0f}%',f"{sum(c_['ch'] for c_ in L):,.0f}",f"{sum(c_['va'] for c_ in L):,.0f}",f"{sum(c_['se'] for c_ in L):,.0f}",f"{sum(c_['fm'] for c_ in L):,.0f}"])
+        R.sort(key=lambda r:(-r[4],-float(r[5].rstrip('%')),r[0],r[1]))
+        PG=15; pgs=[R[i:i+PG] for i in range(0,len(R),PG)] or [[]]
+        for pi,pg in enumerate(pgs,1):
+            sS=new_slide(prs,hdr,'Surveyors with no missed children · Day-1'+(f' ({pi}/{len(pgs)})' if len(pgs)>1 else ''),'UC and surveyor wise · darker red = higher % of clusters with no missed children','PART 2 · ICM',dn)
+            if not pg: tb(sS,457200,1300000,11000000,500000,'No cluster without missed children was found on Day-1.',18,True,GREEN)
+            else:
+                def cfS(i,j,v):
+                    if j==5: return _heat(float(v.rstrip('%')))
+                    if j==0: return {'bold':True}
+                add_table(sS,['UC','Surveyor','Designation','Clusters conducted','No missed children','% no missed','Checked on recall','Vaccinated on recall','Total seen','With FM'],pg,[1950000,1900000,1900000,820000,820000,760000,820000,860000,760000,657120],top=1130000,rowh=330000,sz=12,cellfn=cfS)
+            NM.append(sS)
+    NMX[d]=NM
     # ---- Part 3 AIC ----
     ai=D(dec_aic,d); AIC_IND=[('Vaccine carrier',lambda x:x['is_vacc_carrier']=='1'),('OPV vials',lambda x:x['is_opv_vials']=='1'),('Cold chain maintained',lambda x:x['is_coldchain_within_vacc_cntr']=='1'),
       ('Finger markers',lambda x:x['is_finger_marker']=='1'),('Supervisor supported teams',lambda x:x['g1_sup_suprvsn']=='1'),('Name and ID match',lambda x:x['g_name_match']=='1'),
@@ -633,7 +687,7 @@ def assemble(d):
     # new = [s17,s18,NT pages...,TV pages...,s21]
     s17=new[0]; s21=new[-1]; nc=[x for x in new[1:-1] if any(sh.has_text_frame and sh.text_frame.text.startswith('UCs with no ICM cluster') for sh in x.shapes)]; mid=[x for x in new[1:-1] if all(x is not y for y in nc)]; s18=nc
     import cov as _cov; P1=_cov.part1(d,prs,sl[13],None,DATA,slide4=sl[3])
-    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17]+s18+mid+[s21,sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
+    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17]+s18+mid+[s21]+(NMX.get(d) or [])+[sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
     drop=[i for i,x in enumerate(sl0) if all(x is not o for o in order)]
     # reorder first (needs all slides), then drop
     allsl=order+[sl0[i] for i in drop]
