@@ -94,7 +94,11 @@ def extras(d,prs):
     return out
 
 def full(d):
-    prs=assemble(d); sl=list(prs.slides); ex=extras(d,prs)
+    prs=assemble(d)
+    from pptx.opc.packuri import PackURI
+    _keep=[prs.part.related_part(sid.rId) for sid in prs.slides._sldIdLst]
+    for _k,_p in enumerate([p for p in prs.part.package.iter_parts() if re.match(r'/ppt/slides/slide\d+\.xml$',str(p.partname)) and all(p is not q for q in _keep)]): _p.partname=PackURI(f'/ppt/slides/orphan{_k}.xml')
+    prs.part.rename_slide_parts([sid.rId for sid in prs.slides._sldIdLst]); sl=list(prs.slides); ex=extras(d,prs)
     byt={}
     for s_ in sl:
         byt.setdefault(title_of(s_),s_)
