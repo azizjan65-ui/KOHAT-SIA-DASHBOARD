@@ -26,7 +26,7 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
     if cov[0] is None: cov[0]=load_cov(DATA)
     C=cov[0]; dn=d.title()
     SEP,NOV,DEC=C['SNID Sep 2026'],C['SNID Nov 2026'],C['NID Dec 2026']
-    nrep=sum(1 for k in DEC if k.startswith(d+'|')); ntot=sum(1 for k in NOV if k.startswith(d+'|'))
+    nrep=sum(1 for k in DEC if k.startswith(d+'|')); ntot=len({(x.get('u') or x.get('n')) for x in DATA['uc'] if x.get('r')=='NID Dec 2026' and str(x.get('d','')).upper()==d.upper()}) or sum(1 for k in NOV if k.startswith(d+'|'))
     note=f'NID Dec: {nrep} of {ntot} UCs have reported Day-1 coverage so far; only those UCs are shown.' if nrep else 'NID Dec Day-1 coverage: no UC of this district has reported yet.'
     keys=sorted({k for k in list(SEP)+list(NOV)+list(DEC) if k.startswith(d+'|')})
     info=lambda k:(DEC.get(k) or NOV.get(k) or SEP.get(k))
