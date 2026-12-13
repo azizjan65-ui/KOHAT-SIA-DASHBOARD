@@ -85,29 +85,27 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
             slides.append(sl)
     uc_charts('HH coverage by UC','NID Dec Day-1 total household coverage (HH + same-day missed) by UC · highest to lowest','cov',95,'HH coverage')
     uc_charts('Same-day missed coverage by UC','NID Dec Day-1 share of recorded missed children covered the same day · highest to lowest','sdm',40,'same-day coverage')
-    # ---------- 3. share of UCs achieving benchmark (stacked bars) ----------
-    teh=sorted({info(k)['t'] for k in keys})
-    def stat(R,fld,thr,t=None):
-        ks=[k for k in keys if k in R and R[k][fld] is not None and (t is None or info(k)['t']==t)]
+    # ---------- 3. share of UCs achieving benchmark (district level, 3 campaigns) ----------
+    def stat(R,fld,thr):
+        ks=[k for k in keys if k in R and R[k][fld] is not None]
         b=sum(1 for k in ks if R[k][fld]<thr); return len(ks),b
-    sl=new_slide(prs,tmpl,'Share of UCs achieving the benchmark · Day-1','Share of UCs that achieved (green) and did not achieve (red) the 95% HH coverage and 40% same-day coverage benchmarks · by tehsil',PART,d,0)
+    sl=new_slide(prs,tmpl,'Share of UCs achieving the benchmark · Day-1','District level · UCs that achieved (green) vs did not achieve (red) the benchmarks · SNID Sep, SNID Nov, NID Dec',PART,d,0)
     for ci,(fld,thr,ttl2) in enumerate((('cov',95,'HH coverage, benchmark 95%'),('sdm',40,'Same-day missed coverage, benchmark 40%'))):
         x=457200+ci*5710000; w=5560000
-        cats=[];ach=[];nach=[]
-        for t in teh+[None]:
-            g,h=stat(DEC,fld,thr,t)
-            if g: cats.append(f'{t or "District"} ({g} UCs)'); nach.append(round(100*h/g)); ach.append(100-round(100*h/g))
-        for lab,R in (('SNID Nov',NOV),('SNID Sep',SEP)):
+        cats=[];ach=[];nach=[];la=[];ln=[]
+        for lab,R in (('SNID Sep',SEP),('SNID Nov',NOV),('NID Dec',DEC)):
             g,h=stat(R,fld,thr)
-            if g: cats.append(f'District {lab} ({g} UCs)'); nach.append(round(100*h/g)); ach.append(100-round(100*h/g))
+            if g:
+                pa=round(100*(g-h)/g); cats.append(lab+('*' if lab=='NID Dec' else '')); ach.append(pa); nach.append(100-pa)
+                la.append(f'{pa}% ({g-h} of {g})'); ln.append(f'{100-pa}% ({h} of {g})')
         g,h=stat(DEC,fld,thr)
         txt=f'{ttl2}: NID Dec {100*(g-h)/g:.0f}% of UCs achieved ({g-h} of {g})' if g else f'{ttl2}: NID Dec not reported yet'
         bad=g and h>0
         box(sl,x,1130000,w,620000,txt,'F8D7D3' if bad else ('D5F0DD' if g else 'F3F6F9'),C_.RED if bad else (C_.GREEN if g else C_.GREY),15)
-        if cats: C_.stack100(sl,x,1830000,w,4350000,cats,ach,nach,fs=12)
-    sub_note(sl,'Share = UCs that achieved (or did not achieve) the benchmark ÷ UCs with data. '+note,6260000)
+        if cats: C_.stack100(sl,x,1830000,w,4350000,cats,ach,nach,fs=13,gap=55,labs=(la,ln))
+    sub_note(sl,'Share = UCs that achieved (or did not achieve) the benchmark ÷ UCs with data. * '+note,6260000)
     slides.append(sl)
-    # ---------- 3b. extra analysis: NA / refusals and tehsil coverage ----------
+    # ---------- 3b. NA and refusals: covered vs still missed ----------
     dk0=[v for k,v in DEC.items() if k.startswith(d+'|')]
     if dk0:
         S=lambda f:sum(v[f] for v in dk0)
@@ -115,26 +113,20 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
         sl=new_slide(prs,tmpl,'NA and refusals: covered vs still missed · Day-1','NID Dec Day-1 · children recorded missed because they were away (NA) or refused',PART,d,0)
         tot_still=(rn-cn)+(rr_-cr_)
         box(sl,457200,1130000,11270000,430000,f'{tot_still:,.0f} children are still missed after same-day coverage: {rn-cn:,.0f} still NA and {rr_-cr_:,.0f} still refusals',"F8D7D3" if tot_still else "D5F0DD",C_.RED if tot_still else C_.GREEN,15)
-        tb(sl,457200,1640000,5400000,300000,'Number of children',14,True,C_.NAVY)
-        tb(sl,6200000,1640000,5500000,300000,'Same-day coverage of each group (%), benchmark 40%',14,True,C_.NAVY)
-        multi(sl,457200,1950000,5500000,4200000,['NA (away)','Refusals'],[('Covered same day',[cn,cr_]),('Still missed',[rn-cn,rr_-cr_])],[C_.GREEN,C_.RED],kind='bar',fmt='#,##0;;',fs=13,stacked=True,gap=60)
+        tb(sl,457200,1650000,6300000,320000,'Share of recorded children covered the same day vs still missed',14,True,C_.NAVY)
         pn=100*cn/rn if rn else 0; pr=100*cr_/rr_ if rr_ else 0
-        hbar(sl,6200000,1950000,5500000,2300000,['NA (away)','Refusals'],[round(pn,1),round(pr,1)],[C_.GREEN if pn>=40 else C_.RED,C_.GREEN if pr>=40 else C_.RED],axmax=120,fs=14,gap=60)
-        sub_note(sl,f'Recorded: NA {rn:,.0f}, refusals {rr_:,.0f}. Green meets the 40% same-day benchmark, red is below. '+note,6260000)
-        slides.append(sl)
-        sl=new_slide(prs,tmpl,'Coverage by tehsil · Day-1','NID Dec Day-1 · total HH coverage and same-day missed coverage by tehsil',PART,d,0)
-        T={}
-        for v in dk0:
-            z=T.setdefault(v['t'].title(),dict(tg=0,hh=0,sd=0,rec=0,n=0)); z['tg']+=v['tg'];z['hh']+=v['hh'];z['sd']+=v['sd'];z['rec']+=v['rec'];z['n']+=1
-        z=dict(tg=sum(v['tg'] for v in T.values()),hh=sum(v['hh'] for v in T.values()),sd=sum(v['sd'] for v in T.values()),rec=sum(v['rec'] for v in T.values()),n=len(dk0))
-        T[dn+' (district)']=z
-        names=list(T); cv=[round(100*(T[t]['hh']+T[t]['sd'])/T[t]['tg'],1) if T[t]['tg'] else 0 for t in names]; sdv=[round(100*T[t]['sd']/T[t]['rec'],1) if T[t]['rec'] else 0 for t in names]
-        lab=[f"{t} ({T[t]['n']} UCs)" for t in names]
-        tb(sl,457200,1130000,5500000,330000,'Total HH coverage, benchmark 95%',15,True,C_.NAVY)
-        tb(sl,6200000,1130000,5500000,330000,'Same-day missed coverage, benchmark 40%',15,True,C_.NAVY)
-        hbar(sl,457200,1500000,5500000,4600000,lab,cv,[C_.GREEN if v>=95 else C_.RED for v in cv],axmax=125,fs=13,gap=60)
-        hbar(sl,6200000,1500000,5500000,4600000,lab,sdv,[C_.GREEN if v>=40 else C_.RED for v in sdv],axmax=125,fs=13,gap=60)
-        sub_note(sl,'Green meets the benchmark, red is below. '+note,6260000)
+        C_.stack100(sl,457200,2000000,6300000,3300000,['NA (away)','Refusals'],[round(pn),round(pr)],[100-round(pn),100-round(pr)],fs=14,gap=60,
+            labs=([f'{round(pn)}% ({cn:,.0f})',f'{round(pr)}% ({cr_:,.0f})'],[f'{100-round(pn)}% ({rn-cn:,.0f})',f'{100-round(pr)}% ({rr_-cr_:,.0f})']),names=('Covered the same day','Still missed'))
+        tb(sl,7050000,1650000,4700000,320000,'Numbers',14,True,C_.NAVY)
+        body=[['NA (away)',f'{rn:,.0f}',f'{cn:,.0f}',f'{rn-cn:,.0f}',f'{pn:.1f}%'],['Refusals',f'{rr_:,.0f}',f'{cr_:,.0f}',f'{rr_-cr_:,.0f}',f'{pr:.1f}%'],['Total',f'{rn+rr_:,.0f}',f'{cn+cr_:,.0f}',f'{tot_still:,.0f}',f'{100*(cn+cr_)/(rn+rr_):.1f}%' if rn+rr_ else '–']]
+        def cfn(i,j,v):
+            if j==3: return {'fill':'F8D7D3','color':C_.RED,'bold':True}
+            if j==4: 
+                ok=float(v.replace('%',''))>=40 if v!='–' else False
+                return {'fill':'D5F0DD' if ok else 'F8D7D3','color':C_.GREEN if ok else C_.RED,'bold':True}
+            if i==2: return {'bold':True}
+        add_table(sl,['Group','Recorded','Covered same day','Still missed','Same-day %'],body,[1100000,950000,1050000,950000,900000],top=2000000,rowh=620000,sz=14,cellfn=cfn,left=7050000)
+        sub_note(sl,'Same-day % = covered ÷ recorded; benchmark 40% (green meets it, red is below). '+note,6260000)
         slides.append(sl)
     # ---------- 4. top-10 NA and refusals ----------
     sl=new_slide(prs,tmpl,'Top 10 UCs with most still NA and still refusals · Day-1','NID Dec Day-1 · children still missed after same-day coverage: still NA and still refusals · highest to lowest',PART,d,0)

@@ -285,23 +285,29 @@ def build(d):
     rows=[[k,v[0],v[1],v[0]-v[1],pct(v[0]-v[1],v[0])] for k,v in sorted(teh.items())]
     tot=[sum(r[i] for r in rows) for i in (1,2,3)]
     rows.append(['District total',tot[0],tot[1],tot[2],pct(tot[2],tot[0])])
-    s17=new_slide(prs,hdr,'Share of UCs below 90% ICM recall · Day-1',f'{CAMP} · Day-1 · by tehsil','PART 2 · ICM',dn)
+    s17=new_slide(prs,hdr,'Share of UCs below 90% ICM recall · Day-1',f'District level · Day-1 · SNID Sep, SNID Nov and NID Dec','PART 2 · ICM',dn)
     tb(s17,457200,1120000,11200000,500000,f'{tot[2]} of {tot[0]} UCs are below the 90% ICM recall benchmark',24,True,RED if tot[2] else GREEN)
     import charts as _c17
-    _cats=[f'{r[0]} ({r[1]} UCs)' if r[0]!='District total' else f'District ({r[1]} UCs)' for r in rows]
-    _bel=[round(100*r[3]/r[1]) if r[1] else 0 for r in rows]
-    _c17.stack100(s17,457200,1700000,6300000,4450000,_cats,[100-b_ for b_ in _bel],_bel,fs=13,gap=50)
+    def _ucset(rnd):
+        v=[x['rc'] for x in DATA['uc'] if x['r']==rnd and x['d']==d and x.get('rc') is not None]
+        return len(v),sum(1 for r_ in v if r_<.9)
+    cmpR=[('SNID Sep',)+_ucset('SNID Sep 2026'),('SNID Nov',)+_ucset('SNID Nov 2026'),('NID Dec',len(ucrec),sum(1 for a_ in ucrec if a_[1]<90))]
+    cmpR=[c_ for c_ in cmpR if c_[1]]
+    _cats=[c_[0]+(' ' if False else '') for c_ in cmpR]
+    _bel=[round(100*c_[2]/c_[1]) for c_ in cmpR]
+    _c17.stack100(s17,457200,1700000,6300000,4450000,_cats,[100-b_ for b_ in _bel],_bel,fs=14,gap=55,
+        labs=([f'{100-b_}% ({c_[1]-c_[2]} of {c_[1]})' for b_,c_ in zip(_bel,cmpR)],[f'{b_}% ({c_[2]} of {c_[1]})' for b_,c_ in zip(_bel,cmpR)]))
+    _rows=[[c_[0],c_[1],c_[1]-c_[2],c_[2],f'{100*c_[2]/c_[1]:.0f}%'] for c_ in cmpR]
     def _cf(i,j,v):
-        r_=rows[i]; tot_=r_[0]=='District total'
+        r_=_rows[i]
         if j==3 and r_[3]>0: return {'color':RED,'bold':True}
         if j==4:
-            p_=100*r_[3]/r_[1] if r_[1] else 0
+            p_=100*r_[3]/r_[1]
             if p_>=50: return {'fill':'E6A19A','color':'7B1D14','bold':True}
             if p_>0: return {'fill':'F8D7D3','color':RED,'bold':True}
             return {'fill':'D5F0DD','color':GREEN,'bold':True}
-        if tot_: return {'bold':True}
-    _rh=min(560000,int(3900000/(len(rows)+1)))
-    add_table(s17,['Tehsil','UCs monitored','# achieved 90%','# below','% below'],rows,[1450000,950000,950000,800000,800000],top=1800000,rowh=_rh,sz=13,cellfn=_cf,left=6900000)
+        if i==len(_rows)-1: return {'bold':True}
+    add_table(s17,['Campaign','UCs monitored','# achieved 90%','# below','% below'],_rows,[1300000,1000000,1000000,800000,800000],top=1800000,rowh=560000,sz=13,cellfn=_cf,left=6900000)
     tb(s17,457200,6260000,11000000,300000,'Green = UCs that achieved the 90% ICM recall benchmark, red = UCs below it. Monitored = UCs with data for Day-1.',11)
     new.append(s17)
     # no ICM cluster
@@ -428,9 +434,14 @@ def build(d):
         v=g.get(k,[])
         if not v: continue
         st=icm_stats(v); rows.append([names[k],st['cl'],fmt(st['ch']),pct(st['vac'],st['ch'],1),fmt(st['nt']),fmt(st['tv']),fmt(st['ffm'])])
+    def _cadre_cf(i,j,v):
+        try: x=float(str(v).replace(',','').replace('%',''))
+        except: return None
+        if j==3: return {'fill':'D5F0DD' if x>=90 else 'F8D7D3','color':GREEN if x>=90 else RED,'bold':True}
+        if j in (4,5,6): return {'fill':'F8D7D3','color':RED,'bold':True} if x>0 else {'fill':'D5F0DD','color':GREEN,'bold':True}
     s21=new_slide(prs,hdr,'Issues identified by cadre · Day-1',f'{CAMP} · what each monitoring cadre found','PART 2 · ICM',dn)
-    add_table(s21,['Cadre','Clusters monitored','Children seen','Recall %','# of HH missed by team (NT)','TVBMC children','FFM'],rows,[4300000,1200000,1200000,1100000,1450000,1200000,797120],top=1188720,rowh=520000,sz=12)
-    tb(s21,457200,6000000,11000000,300000,'Missed and poorly covered area counts are not part of the ICM cluster file and are not shown here.',10)
+    add_table(s21,['Cadre','Clusters monitored','Children seen','Recall %','# of HH missed by team (NT)','TVBMC children','FFM'],rows,[4300000,1200000,1200000,1100000,1450000,1200000,797120],top=1188720,rowh=520000,sz=14,cellfn=_cadre_cf)
+    tb(s21,457200,6000000,11000000,300000,'Recall: green 90% or more, red below. NT, TVBMC and FFM: green = none reported, red = reported. Missed and poorly covered area counts are not part of the ICM cluster file.',11)
     new.append(s21)
     # ---- Part 3 AIC ----
     ai=D(dec_aic,d); AIC_IND=[('Vaccine carrier',lambda x:x['is_vacc_carrier']=='1'),('OPV vials',lambda x:x['is_opv_vials']=='1'),('Cold chain maintained',lambda x:x['is_coldchain_within_vacc_cntr']=='1'),
@@ -442,6 +453,8 @@ def build(d):
       ('Dry','g1_opv_dry_dry'),('Valid VVM','g1_opv_dry_valid_vvm'),('Intact Label','g1_opv_dry_intact'),('Vial Properly Recapped','g1_opv_dry_re_capped'),('Vacc. Children matched with doses','g1_matched_admin_team'),
       ('Tally Sheet filling','g1_t_sheet_accurate'),('Team administered Vitamin-A','g1_vitamin_a'),('Record of Missed Children','g1_T_recordedMissed'),('Location in Route Map','g1_T_mapAvailable'),('Proper Workload','g1_Tworkload'),
       ('Asking Newborn, NA, SC','g2_T_chiledAwayHome'),('Asking for AFP & RI','g2_T_rmAFP'),('Marker Used for FM Only','g2_T_markerUsed'),('Marking FM fully','g2_T_CfMarked'),('Minimizing Vaccine Wastage','g2_T_childVaccinatedToday')]
+    TEAM_DISP={'Adult':'Teams above 18 years','Name Matches ID':'Names matching with MP','Training':'Trained teams','Cold Chain- no water inside carrier':'Teams having no water inside the vaccine carrier','Asking for AFP & RI':'Teams asking for AFP and EI zero dose'}
+    ISS_DISP={'Asking Newborn, NA, SC':'Teams not asking about newborn, NA and sleeping children','Asking for AFP & RI':'Teams not asking for AFP and EI zero dose','Marker Used for FM Only':'Teams not using the finger marker for finger marking only','Marking FM fully':'Teams not finger-marking children fully','Record of Missed Children':'Teams not recording missed children','Tally Sheet filling':'Teams not filling the tally sheet accurately','Team administered Vitamin-A':'Teams not administering Vitamin-A','Minimizing Vaccine Wastage':'Teams not minimizing vaccine wastage','Vacc. Children matched with doses':'Teams whose vaccinated children do not match the doses'}
     def tm_pct(rows_,c):
         if c.startswith('cc:'):
             a_=[x for x in rows_ if x.get('cold_chain','')!='']; return 100*sum(1 for x in a_ if c[3:] in x['cold_chain'])/max(1,len(a_))
@@ -453,6 +466,7 @@ def build(d):
         kw=len(list(ch[0].chart.plots[0].categories)); weak=vs[:kw]; strong=vs[kw:]
         recolor_chart(ch[0].chart,[a[0] for a in weak],[round(a[1],1) for a in weak],[bm(a[0]) for a in weak])
         recolor_chart(ch[1].chart,[a[0] for a in strong[::-1]][:len(strong)],[round(a[1],1) for a in strong[::-1]],[bm(a[0]) for a in strong[::-1]])
+        replace_all(sli,[('tehsil total','district total')])
         if note: replace_all(sli,[('green meets the benchmark, red does not',note)])
         meet=sum(1 for a in vs if round(a[1],1)>=bm(a[0]))
         txt=[sh for sh in sli.shapes if sh.has_text_frame]
@@ -465,7 +479,7 @@ def build(d):
         rank_slide(sl[24],[(nm,100*sum(1 for x in ai if f(x))/len(ai)) for nm,f in AIC_IND],len(ai),'AICs monitored','AIC',note='green meets the 100% benchmark, red is below 100%')
     else: pass
     if tm:
-        rank_slide(sl[29],[(nm,tm_pct(tm,c)) for nm,c in TEAM_IND],len(tm),'Teams monitored','team',bm=lambda nm:80.0 if nm=='Female' else 100.0,note='green meets the benchmark (100%; Female 80%), red does not')
+        rank_slide(sl[29],[(TEAM_DISP.get(nm,nm),tm_pct(tm,c)) for nm,c in TEAM_IND],len(tm),'Teams monitored','team',bm=lambda nm:80.0 if nm=='Female' else 100.0,note='green meets the benchmark (100%; Female 80%), red does not')
     # issues
     def issue_slides(secs,title,hdrcols,pageprefix):
         # secs: list of (name,count_label,rows)
@@ -521,7 +535,7 @@ def build(d):
     secs=[]
     for nm,c in team_secs:
         rws=[[ucname(d,x['uc_name']),x['surveyor_name'].strip(),x['designation'] if False else x['designation_title'],x['g1_aic_name'].strip(),x['g1_team_no']] for x in tm if (c.startswith('cc:') and x.get('cold_chain','')!='' and c[3:] not in x['cold_chain']) or (not c.startswith('cc:') and x[c]=='0')]
-        secs.append((nm,'teams',rws))
+        secs.append((ISS_DISP.get(nm,nm),'teams',rws))
     team_sl=issue_slides(secs,'Mobile Team Monitoring – Major Issues',['UC','Monitor','Designation','AIC Name','Team#'],'')
     # ---- key points slide ----
     kp=sl[35]
@@ -531,7 +545,7 @@ def build(d):
     if ai:
         w=sorted([(100*sum(1 for x in ai if f(x))/len(ai),nm) for nm,f in AIC_IND])[0]; lines.append(f'• AIC monitoring: {len(ai)} AICs monitored; weakest indicator {w[1]} ({w[0]:.1f}%).')
     if tm:
-        w=sorted([(tm_pct(tm,c),nm) for nm,c in TEAM_IND])[0]; lines.append(f'• Team monitoring: {len(tm)} teams monitored; weakest indicator {w[1]} ({w[0]:.1f}%).')
+        w=sorted([(tm_pct(tm,c),TEAM_DISP.get(nm,nm)) for nm,c in TEAM_IND])[0]; lines.append(f'• Team monitoring: {len(tm)} teams monitored; weakest indicator {w[1]} ({w[0]:.1f}%).')
     lines.append('• Part 1 coverage: NID Dec Day-1 coverage data not yet uploaded.')
     if body:
         tf=body.text_frame; set_tf(tf,'\n'.join(lines) if False else lines[0])

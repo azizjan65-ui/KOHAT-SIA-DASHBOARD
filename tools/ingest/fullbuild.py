@@ -26,7 +26,7 @@ def extras(d,prs):
     dn=d.title(); out={}
     di=D(dec_icm,d); ni=D(nov_icm,d)
     teh=sorted({x['tehsil_name'] for x in di}|{x['tehsil_name'] for x in ni})
-    groups=[(t,tkey(t)) for t in teh]+[(dn.upper()+' DISTRICT TOTAL',None)]
+    groups=[(dn.upper()+' DISTRICT TOTAL',None)]
     def trio(tk,t):
         f=lambda rows:[x for x in rows if tk is None or tkey(x['tehsil_name'])==tk]
         return [sep_stats(d,tk),dec_stats(f(ni)) if False else dec_stats(f(ni)),dec_stats(f(di))]
@@ -60,7 +60,7 @@ def extras(d,prs):
     out['s26']=sl
     # areas monitored
     A=[x for x in DATA['icma'] if x['r']==CAMP and x['d']==d]
-    tt=sorted({x['t'] for x in A}); gr=[(t,[x for x in A if x['t']==t]) for t in tt]+[(dn.upper()+' DISTRICT TOTAL',A)]
+    gr=[(dn.upper()+' DISTRICT TOTAL',A)]
     def ar(L):
         tot=sum(x['tot'] for x in L);mon=sum(x['mon'] for x in L)
         return [len(L),sum(1 for x in L if x['assessed']),sum(1 for x in L if not x['assessed']),tot,mon,pct(mon,tot,1),tot-mon]

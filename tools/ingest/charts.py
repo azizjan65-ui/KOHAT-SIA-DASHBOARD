@@ -75,7 +75,18 @@ def uc_chart_slide(sl,items,thr,fs=12,axmax=115,fmt='0.0"%"',top=1620000,bottom=
     """items: [(name,val)] sorted; draws 1 or 2 charts"""
     return None
 
-def stack100(sl,x,y,w,h,cats,ach,notach,fs=12,gap=45):
-    """horizontal 100% stacked bar: achieved (green) + not achieved (red); zero segments unlabeled"""
-    ch=multi(sl,x,y,w,h,cats,[('Achieved the benchmark',ach),('Did not achieve',notach)],[GREEN,RED],kind='bar',fmt='0"%";;',fs=fs,axmax=100,stacked=True,legend=True,gap=gap)
+def stack100(sl,x,y,w,h,cats,ach,notach,fs=12,gap=45,labs=None,names=('Achieved the benchmark','Did not achieve')):
+    """horizontal 100% stacked bar: achieved (green) + not achieved (red); zero segments unlabeled.
+    labs=(list_a,list_b) gives custom label text per bar (e.g. '32% (6 of 19)')"""
+    ch=multi(sl,x,y,w,h,cats,[(names[0],ach),(names[1],notach)],[GREEN,RED],kind='bar',fmt='0"%";;',fs=fs,axmax=100,stacked=True,legend=True,gap=gap)
+    if labs:
+        for s_,L,V in zip(ch.plots[0].series,labs,(ach,notach)):
+            for i,t in enumerate(L):
+                dl=s_.points[i].data_label; tf=dl.text_frame
+                if V[i] and V[i]<25 and ' (' in t:
+                    t=t.split(' (')[0]+'\n('+t.split(' (')[1].split(' of ')[0].rstrip(')')+')'
+                tf.text=t if V[i] else ''
+                for p in tf.paragraphs:
+                    for r in p.runs: r.font.size=Pt(fs); r.font.bold=True; r.font.color.rgb=rgb('FFFFFF'); r.font.name='Calibri'
+                dl.position=XL_LABEL_POSITION.CENTER
     return ch
