@@ -740,19 +740,16 @@ def catchup_slides(prs,hdr,d,dn):
     cr=D(cat_rows,d); out=[]
     sl=new_slide(prs,hdr,'Catch-up clusters: 0/0 and locked houses · Day-1',f'{CAMP} · monitors re-checked the 0/0 (zero-dose) and locked houses listed by the teams','PART 2 · ICM',dn)
     A=_czrows([x for x in cr if x['hh_type'] in('1','2')]); Z=_czrows([x for x in cr if x['hh_type']=='1']); L=_czrows([x for x in cr if x['hh_type']=='2'])
-    S0=_czdata('SNID Sep 2026',d); S1=_czdata('SNID Nov 2026',d)
     def col(z): return [fmt(z['cl']),fmt(z['ck']),fmt(z['mt']),pct(z['mt'],z['ck'],1) or '–',fmt(z['nm']),pct(z['nm'],z['ck'],2) or '–',fmt(z['ch']),fmt(z['v']),fmt(z['u'])]
     labs=['Clusters taken','# of HH checked','HH matched','% of HH matched','HH not matched','% of HH not matched','Children in HH not matched','Vaccinated children','Unvaccinated children']
-    cs=[col(S0),col(S1),col(A)]
-    rows=[[ 'All houses',labs[i]]+[c[i] for c in cs] for i in range(9)]
+    rows=[['All houses',labs[i],col(A)[i]] for i in range(9)]
     red={4,5,8}
     def cf(i,j,v):
         if j>=2 and i in red and str(v) not in('0','0.00%','–','0.0%'): return dict(color=RED,bold=True)
-        if j==4: return dict(fill='E8F1EE') if i not in red else None
-    add_table(sl,['Category','Indicator','SNID Sep','SNID Nov','NID Dec'],rows,[1300000,2300000,1050000,1050000,1050000],top=1250000,rowh=400000,sz=12,cellfn=cf)
-    tb(sl,457200,5330000,6800000,500000,'Matched = the monitor confirmed what the team recorded for the 0/0 or locked house. Not matched = the monitor\'s finding differed. Sep and Nov are for the same days.',10)
+    add_table(sl,['Category','Indicator','NID Dec'],rows,[1500000,2600000,1500000],top=1250000,rowh=400000,sz=12,cellfn=cf)
+    tb(sl,457200,5330000,6000000,500000,'Matched = the monitor confirmed what the team recorded for the 0/0 or locked house. Not matched = the monitor\'s finding differed.',10)
     rows2=[[labs[i],col(Z)[i],col(L)[i]] for i in range(9)]
-    add_table(sl,['NID Dec by house type','0/0 houses','Locked houses'],rows2,[2100000,1150000,1150000],top=1250000,rowh=400000,sz=12,left=7500000,cellfn=lambda i,j,v:(dict(color=RED,bold=True) if j>=1 and i in red and str(v) not in('0','0.00%','–','0.0%') else None))
+    add_table(sl,['NID Dec by house type','0/0 houses','Locked houses'],rows2,[2100000,1150000,1150000],top=1250000,rowh=400000,sz=12,left=6500000,cellfn=lambda i,j,v:(dict(color=RED,bold=True) if j>=1 and i in red and str(v) not in('0','0.00%','–','0.0%') else None))
     out.append(sl)
     g=collections.Counter(); ch=collections.Counter(); un=collections.Counter()
     for x in cr:
