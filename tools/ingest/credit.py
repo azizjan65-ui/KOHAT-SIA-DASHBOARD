@@ -5,8 +5,27 @@ from lxml import etree
 from pptx.enum.text import PP_ALIGN
 A='http://schemas.openxmlformats.org/drawingml/2006/main'
 LOCKS=('noGrp','noSelect','noRot','noChangeAspect','noMove','noResize','noEditPoints','noAdjustHandles','noChangeArrowheads','noChangeShapeType','noTextEdit')
+def _relabel3(prs):
+    import re
+    def fx(tf):
+        for p in tf.paragraphs:
+            for r in p.runs:
+                t=r.text
+                if re.search(r'Day-1\+2\+3|DAY-1\+2\+3|Days 1-3',t):
+                    t=t.replace('Day-1+2+3','3 Days Cumulative').replace('DAY-1+2+3','3 DAYS CUMULATIVE')
+                t=re.sub(r'(3 Days Cumulative)\s*\(cumulative\)',r'\1',t); t=re.sub(r'(3 DAYS CUMULATIVE)\s*\(CUMULATIVE\)',r'\1',t)
+                if t!=r.text: r.text=t
+    def walk(shs):
+        for sh in shs:
+            if sh.shape_type==6: walk(sh.shapes)
+            if sh.has_text_frame: fx(sh.text_frame)
+            if getattr(sh,'has_table',False) and sh.has_table:
+                for row in sh.table.rows:
+                    for c in row.cells: fx(c.text_frame)
+    for sl in prs.slides: walk(sl.shapes)
 def apply(prs, three=False, pending=False):
     sl=prs.slides[0]
+    if three: _relabel3(prs)
     SUF='  |  Day-3 data pending: figures cover Day-1+2 only'
     for sh in sl.shapes:
         if sh.has_text_frame:
@@ -15,7 +34,7 @@ def apply(prs, three=False, pending=False):
                     if SUF in r.text: r.text=r.text.replace(SUF,'')
     if three:
         for sh in sl.shapes:
-            if sh.has_text_frame and sh.text_frame.text.strip().upper()=='DAY-1+2+3':
+            if sh.has_text_frame and sh.text_frame.text.strip().upper() in ('DAY-1+2+3','3 DAYS CUMULATIVE'):
                 r=sh.text_frame.paragraphs[0].runs[0]; r.text='3 DAYS CUMULATIVE'; r.font.size=Pt(50)
                 sh.top=Emu(2150000); sh.height=Emu(1000000)
         if pending and not any(sh.name=='Pending note' for sh in sl.shapes):
