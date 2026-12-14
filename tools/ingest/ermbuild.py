@@ -902,6 +902,7 @@ def assemble(d):
                     if t.startswith('All · '): r.text=t.replace('All · ','Kohat Division · ',1)
                     if t.strip()=='KOHAT': r.text=t.replace('KOHAT','KOHAT DIVISION')
                     elif t.startswith('Kohat · '): r.text=t.replace('Kohat · ','Kohat Division · ',1)
+                    if len(DAY)>1 and f'Day-{max(DAY)}  ·' in r.text: r.text=r.text.replace(f'Day-{max(DAY)}  ·',DAYTXT+'  ·')
                     if len(DAY)>1 and f'Day-{max(DAY)} · ' in r.text: r.text=r.text.replace(f'Day-{max(DAY)} · ',DAYTXT+' · ')
                     if ' of this district' in r.text: r.text=r.text.replace(' of this district',' of the division')
                     if 'UCs of this district' in r.text: r.text=r.text.replace('UCs of this district','UCs')
