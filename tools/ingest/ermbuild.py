@@ -867,7 +867,10 @@ def assemble(d):
     order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17]+s18+mid+[s21]+catchup_slides(prs,sl[13],d,DN(d))+ffm_l+(NMX.get(d) or [])+[sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
     if d=='ALL':
         _nm=(NMX.get(d) or [])[:1]
-        order=[sl[0],sl[1],sl[2],sl[3]]+P1[:-1]+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17]+div_slides(prs,sl[13],DN(d))+[s21]+catchup_slides(prs,sl[13],d,DN(d))+_nm+[sl[23],sl[24],sl[29],sl[35]]
+        import divdeck as _dv
+        _p1t=_dv.part1_tables(prs,sl[13],DN(d)); _p1c=_dv.part1_charts(prs,sl[13],DN(d))
+        _s11,_s12,_s14=_dv.icm_tables(prs,sl[13],DN(d)); _cu=_dv.catchup_table(prs,sl[13],DN(d),D(cat_rows,'ALL')); _aic,_team=_dv.proc_tables(prs,sl[13],DN(d))
+        order=[sl[0],sl[1]]+_p1t+[_p1c[0],P1[1],P1[2],_p1c[1],_p1c[2],sl[12],_s11,_s12,EXTRA.get(d)[0] if EXTRA.get(d) else sl[15],_s14]+div_slides(prs,sl[13],DN(d))[:1]+[_cu,sl[23],sl[24]]+_aic+[sl[29]]+_team+[sl[35]]
         ffm_l=[]; mid=[]
     _mv=[x for x in mid]+[x for x in ffm_l]
     order=[x for x in order if all(x is not m for m in _mv)]
