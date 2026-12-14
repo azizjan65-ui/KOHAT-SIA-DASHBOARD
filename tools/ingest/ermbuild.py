@@ -403,26 +403,23 @@ def build(d):
         if v>=3: return {'fill':'F4C7C1'}
         return {'fill':'FBE6E3'}
     def _body(rows_):
-        body=[]
-        for r in rows_:
-            st='Repeated' if r[4]>0 and r[3]>0 else 'New in Dec' if r[4]>0 else 'Improved' if r[3]>0 else 'Earlier SIA'
-            body.append(r+[st])
-        body.append(['Total','',sum(r[2] for r in rows_),sum(r[3] for r in rows_),sum(r[4] for r in rows_),''])
+        body=[list(r[:5]) for r in rows_]
+        body.append(['Total','',sum(r[2] for r in rows_),sum(r[3] for r in rows_),sum(r[4] for r in rows_)])
         return body
-    def _draw(s_,body,label,top,rh_,sz_):
+    def _draw(s_,body,label,top,rh_,sz_,left=457200,colw=(2200000,2900000,2000000,2000000,2100000),hh=None):
         def cf2(i,j,v):
-            if body[i][0]=='Total': return {'fill':'DCE6EE','color':NAVY,'bold':True}
-            if j==5:
-                return {'color':RED,'bold':True,'fill':'F8D7D3'} if v in('Repeated','New in Dec') else {'color':GREEN,'bold':True} if v=='Improved' else {'color':'9AA5B1'}
+            if body[i][0].startswith('Total'): return {'fill':'DCE6EE','color':NAVY,'bold':True}
             if j==4 and int(v)>0: return {'fill':'E6A19A' if int(v)>=3 else 'F4C7C1','color':'7B1D14','bold':True}
             if j>=2: return _cf(i,j,v)
-        add_table(s_,['Tehsil','UC']+[f'{p} {label}' for p in PREV]+[f'{CAMP[:-5]} {label}','Status'],body,[1900000,2500000,1650000,1650000,1750000,1820000],top=top,rowh=rh_,sz=sz_,cellfn=cf2)
-    LEG='Status: Repeated = reported in Nov and Dec · New in Dec · Improved = reported in Nov, none in Dec. Shading: light 1–2 · medium 3–9 · dark 10+.'
+        t=add_table(s_,['Tehsil','UC']+[f'{p} {label}' for p in PREV]+[f'{CAMP[:-5]} {label}'],body,list(colw),top=top,rowh=rh_,sz=sz_,cellfn=cf2,left=left)
+        if hh: t.rows[0].height=Emu(hh)
+        return t
+    LEG='Shading: light 1–2 · medium 3–9 · dark 10+.'
     def _head(rows_,label):
         nd=sum(1 for r in rows_ if r[4]>0); tdc=sum(r[4] for r in rows_)
-        return (f'{nd} UCs reported {label} in {CAMP[:-5]}: {tdc:,} children in total',RED) if nd else (f'No {label} reported in {CAMP[:-5]} Day-1',GREEN)
+        return (f'{nd} UCs reported {label} in {CAMP[:-5]}: {tdc:,} children in total',RED) if nd else (f'No {label} reported in {CAMP[:-5]}',GREEN)
     def render_uc(rows_,title,label):
-        pages=[]; chunk=15
+        pages=[]; chunk=29
         for pi in range(0,max(1,len(rows_)),chunk):
             part=rows_[pi:pi+chunk]
             s_=new_slide(prs,hdr,title+(' (continued)' if pi else ''),f'{label} by UC · most recent 3 SIAs · highest in {CAMP} first','PART 2 · ICM',dn)
@@ -430,19 +427,20 @@ def build(d):
                 if pi==0: t_,c_=_head(rows_,label); tb(s_,457200,1110000,11200000,420000,t_,17,True,c_)
                 else: tb(s_,457200,1110000,11200000,420000,f'{label} by UC (continued)',17,True,NAVY)
                 last=pi+chunk>=len(rows_)
-                body=_body(part) if last else [r+[''] for r in part]
-                if last and pi>0:   # total row of the whole list
-                    body[-1]=['Total (all UCs)','',sum(r[2] for r in rows_),sum(r[3] for r in rows_),sum(r[4] for r in rows_),'']
-                rh_=min(540000,int(4650000/(len(body)+1))); sz_=16 if rh_>=470000 else 14 if rh_>=400000 else 13 if rh_>=330000 else 12
-                if not last: body=[r[:5]+[('Repeated' if r[4]>0 and r[3]>0 else 'New in Dec' if r[4]>0 else 'Improved' if r[3]>0 else 'Earlier SIA')] for r in part]
-                _draw(s_,body,label,1600000,rh_,sz_)
+                body=[list(r[:5]) for r in part]
+                if last: body.append(['Total (all UCs)','',sum(r[2] for r in rows_),sum(r[3] for r in rows_),sum(r[4] for r in rows_)])
+                h=(len(body)+1)//2; L=body[:h]; R=body[h:]
+                rh_=min(420000,int((6150000-1600000-470000)/h)); sz_=14 if rh_>=380000 else 13 if rh_>=330000 else 12 if rh_>=290000 else 11
+                cw=(1250000,1550000,930000,930000,903800)
+                _draw(s_,L,label,1580000,rh_,sz_,457200,cw,470000)
+                if R: _draw(s_,R,label,1580000,rh_,sz_,457200+sum(cw)+150000,cw,470000)
             else: tb(s_,457200,1300000,11000000,500000,f'No {label} reported in the last 3 SIAs.',18,True,GREEN)
             tb(s_,457200,6260000,11200000,300000,LEG,11)
             pages.append(s_)
         return pages
     nt_rows=uc_tables(19,'team_miss_house','UC-wise NTs reported · Day-1','NTs')
     tv_rows=uc_tables(20,'team_miss_child','UC-wise TVBMCs reported · Day-1','TVBMCs')
-    if nt_rows and tv_rows and len(nt_rows)+len(tv_rows)<=12:
+    if False:
         s_=new_slide(prs,hdr,'UC-wise NTs and TVBMCs reported · Day-1',f'NTs and TVBMCs by UC · most recent 3 SIAs · highest in {CAMP} first','PART 2 · ICM',dn)
         y=1110000
         avail=6150000-1110000-2*420000
@@ -787,7 +785,13 @@ def assemble(d):
     # new = [s17,s18,NT pages...,TV pages...,s21]
     s17=new[0]; s21=new[-1]; nc=[x for x in new[1:-1] if any(sh.has_text_frame and sh.text_frame.text.startswith('UCs with no ICM cluster') for sh in x.shapes)]; mid=[x for x in new[1:-1] if all(x is not y for y in nc)]; s18=nc
     import cov as _cov; P1=_cov.part1(d,prs,sl[13],None,DATA,slide4=sl[3])
-    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17]+s18+mid+[s21]+catchup_slides(prs,sl[13],d,d.title())+ffm_slides(prs,sl[13],d,d.title())+(NMX.get(d) or [])+[sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
+    ffm_l=ffm_slides(prs,sl[13],d,d.title())
+    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17]+s18+mid+[s21]+catchup_slides(prs,sl[13],d,d.title())+ffm_l+(NMX.get(d) or [])+[sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
+    _mv=[x for x in mid]+[x for x in ffm_l]
+    order=[x for x in order if all(x is not m for m in _mv)]
+    _bi=next((i for i,x in enumerate(order) if any(sh.has_text_frame and sh.text_frame.text.startswith('Breakdown of missed children during ICM') for sh in x.shapes)),None)
+    if _bi is not None: order=order[:_bi+1]+_mv+order[_bi+1:]
+    else: order=order+_mv
     drop=[i for i,x in enumerate(sl0) if all(x is not o for o in order)]
     # reorder first (needs all slides), then drop
     allsl=order+[sl0[i] for i in drop]
