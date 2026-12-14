@@ -409,12 +409,17 @@ def build(d):
     def _draw(s_,body,label,top,rh_,sz_,left=457200,colw=(2200000,2900000,2000000,2000000,2100000),hh=None):
         def cf2(i,j,v):
             if body[i][0].startswith('Total'): return {'fill':'DCE6EE','color':NAVY,'bold':True}
+            if j<2:
+                c_=sum(1 for q in body[i][2:5] if int(q)>0)
+                if c_==3: return {'fill':'C9B3E8','color':'3B1F6B','bold':True}
+                if c_==2: return {'fill':'FFE08A','color':'6B4A00','bold':True}
+                return None
             if j==4 and int(v)>0: return {'fill':'E6A19A' if int(v)>=3 else 'F4C7C1','color':'7B1D14','bold':True}
             if j>=2: return _cf(i,j,v)
         t=add_table(s_,['Tehsil','UC']+[f'{p} {label}' for p in PREV]+[f'{CAMP[:-5]} {label}'],body,list(colw),top=top,rowh=rh_,sz=sz_,cellfn=cf2,left=left)
         if hh: t.rows[0].height=Emu(hh)
         return t
-    LEG='Shading: light 1–2 · medium 3–9 · dark 10+.'
+    LEG='Shading: light 1–2 · medium 3–9 · dark 10+.   UC name colour: yellow = reported in 2 of the 3 SIAs · purple = reported in all 3 SIAs.'
     def _head(rows_,label):
         nd=sum(1 for r in rows_ if r[4]>0); tdc=sum(r[4] for r in rows_)
         return (f'{nd} UCs reported {label} in {CAMP[:-5]}: {tdc:,} children in total',RED) if nd else (f'No {label} reported in {CAMP[:-5]}',GREEN)
