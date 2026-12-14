@@ -23,7 +23,22 @@ def _relabel3(prs):
                 for row in sh.table.rows:
                     for c in row.cells: fx(c.text_frame)
     for sl in prs.slides: walk(sl.shapes)
-def apply(prs, three=False, pending=False):
+def _d3_msg(sl,dist=None):
+    try:
+        import csv
+        txt=' '.join(sh.text_frame.text for sh in sl.shapes if sh.has_text_frame).upper()
+        if dist: txt=('DIVISION' if dist=='ALL' else dist.upper())
+        D5=('HANGU','KARAK','KOHAT','KURRAM','ORAKZAI')
+        ds=[d for d in D5 if d in txt] if not any(w in txt for w in ('DIVISION','ALL DISTRICTS')) else list(D5)
+        if len(ds)!=1 and not ('DIVISION' in txt or 'ALL DISTRICTS' in txt): ds=list(D5) if len([d for d in D5 if d in txt])!=1 else ds
+        rows=[x for x in csv.DictReader(open('/mnt/user-data/uploads/Kohat Div Dashboard/Campaign Coverages/Export_tbl_controlroom NID Dec 2026.csv',encoding='utf-8-sig')) if x['District'] in ds]
+        key=lambda x:(x['District'],x.get('UC') or x.get('UCName') or x.get('ucname') or '')
+        t=len({key(x) for x in rows if x['Cday']=='1'}); r=len({key(x) for x in rows if x['Cday']=='3'})
+        if r==0: return 'Day-3 coverage data pending: coverage figures cover Day-1+2 (ICM includes Day-3)'
+        if r<t: return 'Day-3 coverage partial: %d of %d UCs reported so far (ICM includes full Day-3)'%(r,t)
+        return None
+    except Exception: return None
+def apply(prs, three=False, pending=False, dist=None):
     sl=prs.slides[0]
     if three: _relabel3(prs)
     SUF='  |  Day-3 data pending: figures cover Day-1+2 only'
@@ -37,9 +52,10 @@ def apply(prs, three=False, pending=False):
             if sh.has_text_frame and sh.text_frame.text.strip().upper() in ('DAY-1+2+3','3 DAYS CUMULATIVE'):
                 r=sh.text_frame.paragraphs[0].runs[0]; r.text='3 DAYS CUMULATIVE'; r.font.size=Pt(50)
                 sh.top=Emu(2150000); sh.height=Emu(1000000)
-        if pending and not any(sh.name=='Pending note' for sh in sl.shapes):
+        msg=_d3_msg(sl,dist)
+        if msg and not any(sh.name=='Pending note' for sh in sl.shapes):
             nb=sl.shapes.add_textbox(Emu(731520),Emu(3250000),Emu(6700000),Emu(330000)); nb.name='Pending note'
-            r=nb.text_frame.paragraphs[0].add_run(); r.text='Day-3 coverage data pending: coverage figures cover Day-1+2 (ICM includes Day-3)'; r.font.size=Pt(14); r.font.bold=True; r.font.name='Calibri'; r.font.color.rgb=RGBColor(0xF5,0xB7,0x4A)
+            r=nb.text_frame.paragraphs[0].add_run(); r.text=msg; r.font.size=Pt(14); r.font.bold=True; r.font.name='Calibri'; r.font.color.rgb=RGBColor(0xF5,0xB7,0x4A)
     for sh in list(sl.shapes):
         if sh.name=='Credit': sh._element.getparent().remove(sh._element)
     # layout: first layout with only placeholders other than the slide's current one
