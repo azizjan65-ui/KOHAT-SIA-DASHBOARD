@@ -728,12 +728,69 @@ def bump(prs):
                         if rn.text.strip() and rn.font.size is not None and rn.font.size.pt<12: rn.font.size=Pt(12)
     return prs
 
+cat_rows=[x for x in load('/tmp/nd/ICM Catchup/*.csv') if x['g1_dayofwork'] in DSET]
+def _czrows(v):
+    mm=[x for x in v if x['finding']=='0']
+    return dict(cl=len({x['unique_id'] for x in v}),ck=len(v),mt=len(v)-len(mm),nm=len(mm),ch=sum(n(x['total_children']) for x in mm),v=sum(n(x['f_vaccinated']) for x in mm),u=sum(n(x['f_un_vaccinated']) for x in mm))
+def _czdata(rnd,d):
+    rows=[x for x in DATA['icz'] if x['r']==rnd and x['d']==d and x['y'] in DAYI]
+    g=lambda k:sum(x[k] or 0 for x in rows); ck,nm=g('ck'),g('nm')
+    return dict(cl=sum(x['cl'] for x in DATA['cup'] if x['r']==rnd and x['d']==d and x['y'] in DAYI),ck=ck,mt=ck-nm,nm=nm,ch=g('ch'),v=g('v'),u=g('u'))
+def catchup_slides(prs,hdr,d,dn):
+    cr=D(cat_rows,d); out=[]
+    sl=new_slide(prs,hdr,'Catch-up clusters: 0/0 and locked houses · Day-1',f'{CAMP} · monitors re-checked the 0/0 (zero-dose) and locked houses listed by the teams','PART 2 · ICM',dn)
+    A=_czrows([x for x in cr if x['hh_type'] in('1','2')]); Z=_czrows([x for x in cr if x['hh_type']=='1']); L=_czrows([x for x in cr if x['hh_type']=='2'])
+    S0=_czdata('SNID Sep 2026',d); S1=_czdata('SNID Nov 2026',d)
+    def col(z): return [fmt(z['cl']),fmt(z['ck']),fmt(z['mt']),pct(z['mt'],z['ck'],1) or '–',fmt(z['nm']),pct(z['nm'],z['ck'],2) or '–',fmt(z['ch']),fmt(z['v']),fmt(z['u'])]
+    labs=['Clusters taken','# of HH checked','HH matched','% of HH matched','HH not matched','% of HH not matched','Children in HH not matched','Vaccinated children','Unvaccinated children']
+    cs=[col(S0),col(S1),col(A)]
+    rows=[[ 'All houses',labs[i]]+[c[i] for c in cs] for i in range(9)]
+    red={4,5,8}
+    def cf(i,j,v):
+        if j>=2 and i in red and str(v) not in('0','0.00%','–','0.0%'): return dict(color=RED,bold=True)
+        if j==4: return dict(fill='E8F1EE') if i not in red else None
+    add_table(sl,['Category','Indicator','SNID Sep','SNID Nov','NID Dec'],rows,[1300000,2300000,1050000,1050000,1050000],top=1250000,rowh=400000,sz=12,cellfn=cf)
+    tb(sl,457200,5330000,6800000,500000,'Matched = the monitor confirmed what the team recorded for the 0/0 or locked house. Not matched = the monitor\'s finding differed. Sep and Nov are for the same days.',10)
+    rows2=[[labs[i],col(Z)[i],col(L)[i]] for i in range(9)]
+    add_table(sl,['NID Dec by house type','0/0 houses','Locked houses'],rows2,[2100000,1150000,1150000],top=1250000,rowh=400000,sz=12,left=7500000,cellfn=lambda i,j,v:(dict(color=RED,bold=True) if j>=1 and i in red and str(v) not in('0','0.00%','–','0.0%') else None))
+    out.append(sl)
+    g=collections.Counter(); ch=collections.Counter(); un=collections.Counter()
+    for x in cr:
+        if x['finding']=='0' and x['hh_type'] in('1','2'):
+            k=(ucname(d,x['uc_name']),x['col_surveyor_name'].strip(),x['designation_title'],'0/0' if x['hh_type']=='1' else 'Locked'); g[k]+=1; ch[k]+=n(x['total_children']); un[k]+=n(x['f_un_vaccinated'])
+    items=sorted(g.items(),key=lambda a:(-a[1],a[0][0]))
+    pgs_=[items[i:i+15] for i in range(0,len(items),15)] or [[]]
+    for pi,pg in enumerate(pgs_,1):
+        s2=new_slide(prs,hdr,'UC-wise catch-up houses not matched'+(f' ({pi}/{len(pgs_)})' if len(pgs_)>1 else '')+' · Day-1',f'{CAMP} · UCs where 0/0 or locked houses did not match','PART 2 · ICM',dn)
+        if pg: add_table(s2,['UC','Monitor','Designation','House type','HH not matched','Children in HH','Unvaccinated'],[[k[0],k[1],k[2],k[3],v,fmt(ch[k]),fmt(un[k])] for k,v in pg],[2200000,2300000,1700000,1100000,1300000,1300000,1300000],top=1450000,rowh=300000,sz=11)
+        else: tb(s2,457200,1300000,11000000,400000,'All 0/0 and locked houses matched on Day-1.',16,True,GREEN)
+        if pi==1 and pg: tb(s2,457200,1100000,11000000,300000,f'{sum(g.values())} houses not matched in {len({k[0] for k in g})} UCs',14,True,RED)
+        out.append(s2)
+    return out
+def ffm_slides(prs,hdr,d,dn):
+    di=D(dec_icm,d); N=icm_stats(D(nov_icm,d)); out=[]
+    g=collections.Counter(); cl=collections.defaultdict(set)
+    for x in di:
+        f=n(x['notv_fm'])
+        if f>0:
+            k=(ucname(d,x['uc_name']),x['col_surveyor_name'].strip(),x['designation_title'],x['g1_aic_name'].strip(),x['g1_team_no'].strip()); g[k]+=f; cl[k].add(x['unique_id'])
+    items=sorted(g.items(),key=lambda a:(-a[1],a[0][0]))
+    tot=sum(g.values()); nuc=len({k[0] for k in g})
+    pgs_=[items[i:i+14] for i in range(0,len(items),14)] or [[]]
+    for pi,pg in enumerate(pgs_,1):
+        s=new_slide(prs,hdr,'Fake finger marking (FFM) by UC'+(f' ({pi}/{len(pgs_)})' if len(pgs_)>1 else '')+' · Day-1',f'{CAMP} · children found finger-marked but not vaccinated (SNID Nov: {fmt(N["ffm"])})','PART 2 · ICM',dn)
+        if pg:
+            if pi==1: tb(s,457200,1100000,11000000,300000,f'{int(round(tot))} FFM children in {nuc} UCs',14,True,RED)
+            add_table(s,['UC','Monitor','Designation','AIC','Team','FFM children'],[[k[0],k[1],k[2],k[3],k[4],int(round(v))] for k,v in pg],[2300000,2400000,1900000,1900000,1000000,1200000],top=1450000,rowh=300000,sz=11)
+        else: tb(s,457200,1300000,11000000,400000,'No FFM reported on Day-1.',18,True,GREEN)
+        out.append(s)
+    return out
 def assemble(d):
     prs,sl,new,aic_sl,team_sl,sl0=build(d)
     # new = [s17,s18,NT pages...,TV pages...,s21]
     s17=new[0]; s21=new[-1]; nc=[x for x in new[1:-1] if any(sh.has_text_frame and sh.text_frame.text.startswith('UCs with no ICM cluster') for sh in x.shapes)]; mid=[x for x in new[1:-1] if all(x is not y for y in nc)]; s18=nc
     import cov as _cov; P1=_cov.part1(d,prs,sl[13],None,DATA,slide4=sl[3])
-    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17]+s18+mid+[s21]+(NMX.get(d) or [])+[sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
+    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17]+s18+mid+[s21]+catchup_slides(prs,sl[13],d,d.title())+ffm_slides(prs,sl[13],d,d.title())+(NMX.get(d) or [])+[sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
     drop=[i for i,x in enumerate(sl0) if all(x is not o for o in order)]
     # reorder first (needs all slides), then drop
     allsl=order+[sl0[i] for i in drop]

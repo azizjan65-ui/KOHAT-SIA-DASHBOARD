@@ -1,7 +1,6 @@
 import sys; sys.path.insert(0,'/home/claude')
 from ermbuild import *
 import glob
-cat_rows=[x for x in load('/tmp/nd/ICM Catchup/*.csv') if x['g1_dayofwork'] in DSET]
 SEPR=[x for x in DATA['icm'] if x['r']=='SNID Sep 2026' and x['y'] in DAYI]
 def tkey(t): return norm(t)
 def tdisp(d,u,t):
@@ -77,20 +76,6 @@ def extras(d,prs):
         sl=new_slide(prs,tmpl,f'UC-wise areas not monitored ({k}/{len(pages)}) · Day-1',f'{CAMP} · UCs with areas not monitored or partly monitored','PART 2 · ICM',d,0)
         add_table(sl,['District','Tehsil','UC','Total areas','Monitored','Not monitored','Status','Area numbers not monitored'],[[dn,tdisp(d,x['u'],x['t']),x['u'],x['tot'],x['mon'],len(x['miss']),'Partly monitored' if x['mon'] else 'Not monitored',', '.join(map(str,x['miss']))] for x in pg],[1100000,1700000,2200000,900000,950000,1050000,1500000,1900000],sz=10,rowh=290000)
         out['s34'].append(sl)
-    # 0/0 and locked
-    cr=D(cat_rows,d); sl=new_slide(prs,tmpl,'0/0 and locked house clusters · Day-1',f'{CAMP} · summary by house type','PART 2 · ICM',d,0)
-    rows=[]
-    for lab,f in (('0/0 houses',lambda x:x['hh_type']=='1'),('Locked houses',lambda x:x['hh_type']=='2'),('All houses',lambda x:x['hh_type'] in('1','2'))):
-        v=[x for x in cr if f(x)]; mm=[x for x in v if x['finding']=='0']
-        rows.append([lab,len({x['unique_id'] for x in v}),len(v),len(v)-len(mm),len(mm),pct(len(mm),len(v),2) if v else '–',pct(len(v)-len(mm),len(v),1) if v else '–'])
-    add_table(sl,['House type','Clusters taken','HH checked','HH matched','HH not matched','% not matched','% matched'],rows,[2400000,1500000,1500000,1500000,1600000,1500000,1400000],sz=12,rowh=380000)
-    out['s38']=sl
-    mm=[x for x in cr if x['finding']=='0' and x['hh_type'] in('1','2')]
-    g=collections.Counter((ucname(d,x['uc_name']),x['tehsil_name'],x['col_surveyor_name'].strip(),x['designation_title'],'0/0' if x['hh_type']=='1' else 'Locked') for x in mm)
-    sl=new_slide(prs,tmpl,'UC-wise list of mismatched households · Day-1',f'{CAMP} · UCs where 0/0 or locked houses did not match','PART 2 · ICM',d,0)
-    if g: add_table(sl,['District','Tehsil','UC','Monitor','Designation','House type','HH not matched'],[[dn,tdisp(d,k[0],k[1]),k[0],k[2],k[3],k[4],v] for k,v in sorted(g.items(),key=lambda a:-a[1])[:13]],[1100000,1700000,2200000,2000000,1500000,1200000,1400000],sz=10)
-    else: tb(sl,457200,1300000,11000000,400000,'All 0/0 and locked houses matched on Day-1.',14,True,GREEN)
-    out['s39']=sl
     return out
 
 def full(d):
@@ -120,7 +105,7 @@ def full(d):
         order.extend(new)
     ins(r'Breakdown of missed children during ICM',[ex['s21'],ex['s22']])
     ins(r'Share of UCs below 90% ICM recall',[ex['s26']])
-    ins(r'Surveyors with no missed children|Issues identified by cadre',[ex['s33']]+ex['s34']+[ex['s38'],ex['s39']],last=True)
+    ins(r'Surveyors with no missed children|Issues identified by cadre',[ex['s33']]+ex['s34'],last=True)
     allsl=order+[s_ for s_ in list(prs.slides) if all(s_ is not o for o in order)]
     reorder(prs,allsl)
     for k,s_ in enumerate(prs.slides,1):
