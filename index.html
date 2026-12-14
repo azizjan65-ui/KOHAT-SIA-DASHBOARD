@@ -1402,7 +1402,7 @@ if(FL.d==="ALL")DISTS.forEach(d=>{const a=GEO.ucs.filter(g=>g.d===d);const cx=a.
 return {svg:s+mapTLab(fs)+labs+NBC(_nb.o,_nb.v,sel,fs*1.9)+"</svg>",n,fs}}
 const prevR=(d,q)=>{const ix=SIAORD.indexOf(q);for(let i=ix-1;i>=0;i--)if(UC.some(x=>x.d===d&&x.r===SIAORD[i]))return SIAORD[i];return null};
 const colRows=(sp,f)=>UC.filter(r=>(sp.prevOf?r.r===prevR(r.d,sp.prevOf):r.r===sp.round)&&((f.d==="ALL"?DISTS.includes(r.d):r.d===f.d))&&(f.t==="ALL"||r.t===f.t));
-const colDay=(sp,f,n)=>DATA.day.filter(x=>(sp.prevOf?x.Round===prevR(x.District,sp.prevOf):x.Round===sp.round)&&(f.d==="ALL"||x.District===f.d)&&(n===0||x.Cday<=n));
+const colDay=(sp,f,n)=>DATA.day.filter(x=>(sp.prevOf?x.Round===prevR(x.District,sp.prevOf):x.Round===sp.round)&&(f.d==="ALL"?DISTS.includes(x.District):x.District===f.d)&&(n===0||x.Cday<=n));
 function dayAgg(sp,f,n){const a=colDay(sp,f,n),one=colDay(sp,f,0).filter(x=>x.Cday===1),cd=a.filter(x=>n===0||x.Cday===n),s=(arr,k)=>arr.reduce((z,x)=>z+(k==="TOT"?x.Main+x.CovNA+x.CovRef+x.Guests+x.School:x[k]),0);
 const tgc=agg(colRows(sp,f)).tg||s(one,"Target"),o={n:cd.length,tgc,tg:((window.__erm||DPA)?tgc:tgc/3),main:s(cd,"TOT"),dh:s(cd,"Main")+s(cd,"CovNA")+s(cd,"CovRef"),rn:s(cd,"RecNA"),rr:s(cd,"RecRef"),cm:s(cd,"CovNA")+s(cd,"CovRef")};o.rm=o.rn+o.rr;o.sd=o.rm?o.cm/o.rm:null;o.dcov=o.tg?o.dh/o.tg:null;o.cum=o.tgc?s(a,"TOT")/o.tgc:null;return o}
 function covView(specs,single){const multi=FL.d==="ALL",dayN=DAYF,D=dayN>0;
@@ -2128,7 +2128,7 @@ function fitOv(){const o=document.querySelector(".g-ov"),w=o&&o.querySelector(".
 window.addEventListener("resize",()=>{try{fitOv()}catch(e){}});
 function bindFs(){try{document.querySelectorAll("#page .cfs").forEach(b=>{b.onclick=e=>{e.stopPropagation();e.preventDefault();toggleFs(b)}})}catch(e){}}
 const DPF=["tg","cv","rm","cm","sm","sd","rn","rr","cn","cf","sdc","gs","sc","fx","tr","mb","zd","stna","stref","lo","lor","loc","pl","hv"];let DPA=false,DPC=0,UCO=null;
-function applyDP(){const want=(DAYF>=1&&DAYF<=3&&DATA.dp&&DATA.dp[DAYF])?DAYF:0;if(want===DPC)return;if(!UCO)UCO=UC.map(r=>{const o={};DPF.forEach(f=>{o[f]=r[f]});return o});UC.forEach((r,i)=>{Object.assign(r,UCO[i]);if(want){const o=DATA.dp[want][r.r+"|"+r.k];if(o)Object.assign(r,o)}r.cov=(r.tg&&r.cv!=null)?r.cv/r.tg:null});DPA=!!want;DPC=want}
+function applyDP(){const want=(DAYF>=1&&DAYF<=3&&DATA.dp&&DATA.dp[DAYF])?DAYF:0;if(want===DPC)return;if(!UCO)UCO=UC.map(r=>{const o={};DPF.forEach(f=>{o[f]=r[f]});return o});UC.forEach((r,i)=>{Object.assign(r,UCO[i]);if(want){const o=DATA.dp[want][r.r+"|"+r.k];if(o)Object.assign(r,o);else DPF.forEach(f=>{r[f]=null})}r.cov=(r.tg&&r.cv!=null)?r.cv/r.tg:null});DPA=!!want;DPC=want}
 window.__setMapl=function(v){MAPL=v;render()};
 function divSweep(){const pg=$("page");if(!pg)return;pg.querySelectorAll("table.mxt").forEach(t=>{const h=t.tHead&&t.tHead.rows[0];const one=h&&h.cells.length===2&&h.cells[0].classList.contains("l")&&/^indicators$/i.test(h.cells[0].textContent.trim())&&!window.__noLvl;t.classList.toggle("few",!!one)});pg.querySelectorAll("[data-dvh]").forEach(e=>{e.style.display="";e.removeAttribute("data-dvh")});if(FL.d!=="ALL"||DISTS.length!==1||window.__noLvl)return;
 pg.querySelectorAll("table").forEach(t=>{const rows=[...t.rows],occ=[],ranges=[];
