@@ -439,15 +439,24 @@ def build(d):
             if j<2:
                 _ci=[2+k for k,cn in enumerate(('sep','nov')) if cn in CSEL]+[4]
                 c_=sum(1 for q in [body[i][k] for k in _ci] if int(q)>0)
-                if c_==3: return {'fill':'C9B3E8','color':'3B1F6B','bold':True}
-                if c_==2: return {'fill':'FFE08A','color':'6B4A00','bold':True}
+                if c_==3: return {'fill':'D9665C','color':'FFFFFF','bold':True}
+                if c_==2: return {'fill':'F8C9C5','color':'7B1D14','bold':True}
                 return None
             if j==4 and int(v)>0: return {'fill':'E6A19A' if int(v)>=3 else 'F4C7C1','color':'7B1D14','bold':True}
             if j>=2: return _cf(i,j,v)
         t=add_table(s_,['Tehsil','UC']+[f'{p} {label}' for p in ['SNID Sep','SNID Nov']]+[f'{CAMP[:-5]} {label}'],body,list(colw),top=top,rowh=rh_,sz=sz_,cellfn=cf2,left=left)
         if hh: t.rows[0].height=Emu(hh)
         return t
-    LEG='Shading: light 1–2 · medium 3–9 · dark 10+.   UC name colour: '+('yellow = reported in 2 of the 3 SIAs · purple = reported in all 3 SIAs.' if len(CSEL)==2 else 'yellow = reported in both SIAs.')
+    def LEGF(s_):
+        from pptx.enum.shapes import MSO_SHAPE
+        y=6270000
+        tb(s_,457200,y,3900000,300000,'Count shading: light 1–2 · medium 3–9 · dark 10+.',11)
+        x=4500000; tb(s_,x,y,1500000,300000,'UC name colour:',11,True)
+        x=5650000
+        items=[('F8C9C5','Repeated in 2 of the 3 SIAs'),('D9665C','Repeated in all 3 SIAs')] if len(CSEL)==2 else [('F8C9C5','Repeated in both SIAs')]
+        for col,txt in items:
+            sw=s_.shapes.add_shape(MSO_SHAPE.RECTANGLE,Emu(x),Emu(y+50000),Emu(260000),Emu(190000)); sw.fill.solid(); sw.fill.fore_color.rgb=RGBColor.from_string(col); sw.line.color.rgb=RGBColor.from_string('9AA5B1'); sw.line.width=Pt(0.5)
+            tb(s_,x+320000,y,2100000,300000,txt,11); x+=2450000
     def _head(rows_,label):
         nd=sum(1 for r in rows_ if r[4]>0); tdc=sum(r[4] for r in rows_)
         return (f'{nd} UCs reported {label} in {CAMP[:-5]}: {tdc:,} children in total',RED) if nd else (f'No {label} reported in {CAMP[:-5]}',GREEN)
@@ -468,7 +477,7 @@ def build(d):
                 _draw(s_,L,label,1580000,rh_,sz_,457200,cw,470000)
                 if R: _draw(s_,R,label,1580000,rh_,sz_,457200+sum(cw)+150000,cw,470000)
             else: tb(s_,457200,1300000,11000000,500000,f'No {label} reported in the last 3 SIAs.',18,True,GREEN)
-            tb(s_,457200,6260000,11200000,300000,LEG,11)
+            LEGF(s_)
             pages.append(s_)
         return pages
     nt_rows=uc_tables(19,'team_miss_house','UC-wise NTs reported · Day-1','NTs')
@@ -482,7 +491,7 @@ def build(d):
         for rws,lab in ((nt_rows,'NTs'),(tv_rows,'TVBMCs')):
             t_,c_=_head(rws,lab); tb(s_,457200,y,11200000,380000,t_,15,True,c_)
             body=_body(rws); _draw(s_,body,lab,y+400000,rh_,sz_); y+=400000+rh_*(len(body)+1)+110000
-        tb(s_,457200,6260000,11200000,300000,LEG,11)
+        LEGF(s_)
         new.append(s_)
     else:
         new+=render_uc(nt_rows,'UC-wise NTs reported · Day-1','NTs')
