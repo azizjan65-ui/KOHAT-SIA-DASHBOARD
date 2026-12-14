@@ -206,13 +206,13 @@ def proc_tables(prs,hdr,dn):
     def make(title,rowsfn,inds,label,bmfn,per,pctonly=False):
         pages=[inds[i:i+per] for i in range(0,len(inds),per)]
         for pi,pg in enumerate(pages,1):
-            sl=E.new_slide(prs,hdr,title+(f' ({pi}/{len(pages)})' if len(pages)>1 else '')+' · '+dl+cum,f'{E.CAMP} · {dl}{cum} · '+('% of' if pctonly else 'number and % of')+f' {label} meeting each indicator','PART 3 · PROCESS INDICATORS',dn)
+            sl=E.new_slide(prs,hdr,title+(f' ({pi}/{len(pages)})' if len(pages)>1 else '')+' · '+dl+cum,f'{E.CAMP} · {dl}{cum} · '+('% of')+f' {label} meeting each indicator','PART 3 · PROCESS INDICATORS',dn)
             body=[];vals=[]
             for dd,g in zip(GK,GN):
                 rr=rowsfn(dd)
                 row=[g,len(rr)]; vr=[]
                 for nm,f in pg:
-                    a,b=f(rr); row.append((f'{100*a/b:.0f}%' if pctonly else f'{a}/{b} ({100*a/b:.0f}%)') if b else '–'); vr.append((nm,100*a/b if b else None))
+                    a,b=f(rr); row.append(f'{100*a/b:.0f}%' if b else '–'); vr.append((nm,round(100*a/b) if b else None))
                 body.append(row); vals.append(vr)
             def cf(i,j,v):
                 if j<2: return dict(bold=True,fill='E8F1EE') if body[i][0]=='Division' else (dict(bold=True) if j==0 else None)
@@ -220,13 +220,13 @@ def proc_tables(prs,hdr,dn):
                 if p is None: return None
                 return dict(fill=OKF if p>=bmfn(nm) else BADF,bold=body[i][0]=='Division')
             nc=len(pg); cw0=[1350000,1250000]; w=(11500000-sum(cw0))//nc
-            E.add_table(sl,['District',f'# of {label} monitored']+[nm for nm,_ in pg],body,cw0+[w]*nc,top=1250000,rowh=620000,sz=12 if nc<=6 else 11,cellfn=cf,left=350000)
-            E.tb(sl,457200,5500000,11200000,500000,'Green meets the benchmark (100%'+('; Female 80%' if label=='teams' else '')+'), red is below.',11)
+            E.add_table(sl,['District',f'# of {label} monitored']+[nm for nm,_ in pg],body,cw0+[w]*nc,top=1250000,rowh=620000,sz=12 if nc<=6 else 10,cellfn=cf,left=350000)
+            E.tb(sl,457200,5750000,11200000,400000,'Green meets the benchmark (100%'+('; Female 80%' if label=='teams' else '')+'), red is below.',11)
             out.append(sl)
     aic=lambda dd:E.D(AICC,dd) if dd else AICC
     tm=lambda dd:E.D(TEAMC,dd) if dd else TEAMC
-    make('AIC monitoring by district',aic,[(nm,(lambda f:(lambda rr:(sum(1 for x in rr if f(x)),len(rr))))(f)) for nm,f in AIC_IND],'AICs',lambda nm:100.0,9)
+    make('AIC monitoring by district',aic,[(nm,(lambda f:(lambda rr:(sum(1 for x in rr if f(x)),len(rr))))(f)) for nm,f in AIC_IND],'AICs',lambda nm:100.0,9,True)
     aic_out=out[:]; 
     out2=[]; out.clear()
-    make('Team monitoring by district',tm,[(nm,(lambda c:(lambda rr:_tm(rr,c)))(c)) for nm,c in TEAM_IND],'teams',lambda nm:80.0 if nm=='Female' else 100.0,6,True)
+    make('Team monitoring by district',tm,[(nm,(lambda c:(lambda rr:_tm(rr,c)))(c)) for nm,c in TEAM_IND],'teams',lambda nm:80.0 if nm=='Female' else 100.0,12,True)
     return aic_out,out[:]
