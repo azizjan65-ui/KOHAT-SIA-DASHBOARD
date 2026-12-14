@@ -51,12 +51,6 @@ def _d3_pending():
     except Exception: return True
 def relabel(prs):
     if DAY=='1': return
-    if _d3_pending():
-        for sh in prs.slides[0].shapes:
-            if sh.has_text_frame:
-                for p in sh.text_frame.paragraphs:
-                    for r in p.runs:
-                        if r.text.strip().startswith('Campaign:') and 'Day-3 data pending' not in r.text: r.text=r.text.rstrip()+'  |  Day-3 data pending: figures cover Day-1+2 only'
     def fx(tf):
         for p in tf.paragraphs:
             for r in p.runs:
@@ -969,6 +963,7 @@ def assemble(d):
             if sh.has_text_frame and sh.name=='TextBox 8' and sh.text_frame.text.strip().isdigit(): set_tf(sh.text_frame,str(k))
     bump(prs)
     relabel(prs)
+    import credit; credit.apply(prs,DAY=='123',_d3_pending())
     apply_cmp(prs)
     if d=='ALL':
         def _fx(tf):
