@@ -11,55 +11,80 @@ OKF='D5F0DD'; BADF='F8D7D3'
 def _num(v,kind):
     if v is None: return '–'
     return f'{v:.1f}%' if kind=='p' else f'{int(round(v)):,}'
-def gtable(prs,hdr,title,sub,part,dn,rows,rulefn=None,rowh=330000,sz=9):
-    """rows: [(label,kind,[ [v_sep,v_nov,v_dec] x6 groups ])]"""
+def gtable(prs,hdr,title,sub,part,dn,rows,rulefn=None,rowh=330000,sz=9,hascat=False):
+    """rows: [(cat,label,kind,[ [v_sep,v_nov,v_dec] x5 groups ])]"""
     sl=E.new_slide(prs,hdr,title,sub,part,dn)
-    lw=1900000; cw=[lw]+[640000]*15; left=230000
-    top=1130000
     from pptx.enum.shapes import MSO_SHAPE
     from pptx.dml.color import RGBColor
     from pptx.util import Pt
+    catw=1050000 if hascat else 0; indw=1750000 if hascat else 2000000; nw=580000; sp=60000; left=230000; top=1130000
+    cw=([catw] if hascat else [])+[indw]
     for g in range(5):
-        sh=sl.shapes.add_shape(MSO_SHAPE.RECTANGLE,Emu(left+lw+g*3*640000),Emu(top),Emu(3*640000),Emu(300000))
-        sh.fill.solid(); sh.fill.fore_color.rgb=RGBColor.from_string(E.TEAL if g==5 else E.NAVY); sh.line.color.rgb=RGBColor.from_string('FFFFFF')
-        tf=sh.text_frame; p=tf.paragraphs[0]; p.alignment=PP_ALIGN.CENTER; r=p.add_run(); r.text=GN[g]; r.font.size=Pt(10); r.font.bold=True; r.font.name='Calibri'; r.font.color.rgb=RGBColor.from_string('FFFFFF')
+        cw+=[nw]*3+([sp] if g<4 else [])
+    base=2 if hascat else 1
+    for g in range(5):
+        x=left+catw+indw+g*(3*nw+sp)
+        sh=sl.shapes.add_shape(MSO_SHAPE.RECTANGLE,Emu(x),Emu(top),Emu(3*nw),Emu(300000))
+        sh.fill.solid(); sh.fill.fore_color.rgb=RGBColor.from_string(E.NAVY); sh.line.fill.background()
+        tf=sh.text_frame; p=tf.paragraphs[0]; p.alignment=PP_ALIGN.CENTER; r=p.add_run(); r.text=GN[g]; r.font.size=Pt(11); r.font.bold=True; r.font.name='Calibri'; r.font.color.rgb=RGBColor.from_string('FFFFFF')
         tf.margin_top=tf.margin_bottom=0
-    body=[]
-    for lab,kind,vals in rows:
-        body.append([lab]+[_num(vals[g][c],kind) for g in range(5) for c in range(3)])
+    body=[]; prev=None
+    for cat,lab,kind,vals in rows:
+        row=([cat if cat!=prev else ''] if hascat else [])+[lab]
+        prev=cat
+        for g in range(5):
+            row+=[_num(vals[g][c],kind) for c in range(3)]+([''] if g<4 else [])
+        body.append(row)
+    def mp(j):
+        o=j-base
+        if o<0: return None
+        return o//4,o%4
     def cf(i,j,v):
-        if j==0: return dict(bold=True)
-        g=(j-1)//3; c=(j-1)%3; lab=rows[i][0]; val=rows[i][2][g][c]
+        if hascat and j==0: return dict(fill='DCE6EE',color=E.NAVY,bold=True)
+        if j==base-1: return dict(bold=True)
+        g,c=mp(j)
+        if c==3: return dict(fill='FFFFFF')
+        lab=rows[i][1]; val=rows[i][3][g][c]
         o={}
         if rulefn and val is not None:
             f=rulefn(lab,val)
             if f: o['fill']=f
         if c==2: o['bold']=True
         return o or None
-    t2=E.add_table(sl,['Indicator']+['Sep','Nov','Dec']*5,body,cw,top=top+300000,rowh=rowh,sz=sz,cellfn=cf,left=left)
-    for tt in (t2,):
-        for r in tt.rows:
-            for c in r.cells:
-                c.margin_left=c.margin_right=Emu(18000)
-    for r in t2.rows:
+    hd=(['Category'] if hascat else [])+['Indicator']
+    for g in range(5): hd+=['Sep','Nov','Dec']+(['']  if g<4 else [])
+    t2=E.add_table(sl,hd,body,cw,top=top+300000,rowh=rowh,sz=sz,cellfn=cf,left=left)
+    from pptx.dml.color import RGBColor as _R
+    for ri,r in enumerate(t2.rows):
         for j,c in enumerate(r.cells):
-            if j>0:
+            c.margin_left=c.margin_right=Emu(18000)
+            if j>=base:
                 for p in c.text_frame.paragraphs: p.alignment=PP_ALIGN.CENTER
+                if mp(j)[1]==3 and ri==0: c.fill.solid(); c.fill.fore_color.rgb=_R.from_string('FFFFFF')
+    if hascat:
+        i=0
+        while i<len(rows):
+            j=i
+            while j+1<len(rows) and rows[j+1][0]==rows[i][0]: j+=1
+            if j>i: t2.cell(i+1,0).merge(t2.cell(j+1,0))
+            i=j+1
     return sl
 def cov_rows(keys_labels,kind_map):
     S=[[ _cov.dec_summary(dd or 'ALL',E.DATA,rnd) for rnd,_ in CAMPS] for dd in GK]
     out=[]
-    for lab,key,kind in keys_labels:
-        out.append((lab,kind,[[ (S[g][c][key] if S[g][c] else None) for c in range(3)] for g in range(6)]))
+    for cat,lab,key,kind in keys_labels:
+        out.append((cat,lab,kind,[[ (S[g][c][key] if S[g][c] else None) for c in range(3)] for g in range(5)]))
     return out
 def part1_tables(prs,hdr,dn):
-    r3=cov_rows([('Daily target (HH)','tg','n'),('Coverage (HH)','hh','n'),('Same-day coverage: missed children','sd','n'),('Total coverage (HH)','tot','n'),('% total HH coverage','pct','p'),
-        ('MMP covered','mmp','n'),('Guests covered','guests','n'),('Vaccinated at school','school','n'),('Vaccinated in streets','streets','n'),('Vaccinated at transit points','transit','n'),('Vaccinated at fixed centres','fixed','n')],None)
-    s3=gtable(prs,hdr,'Summary of HH and other coverages by district · Day-1','Comparison with last 2 campaigns · same days · district-wise','PART 1 · COVERAGES',dn,r3,lambda l,v:(OKF if v>=95 else BADF) if l.startswith('% total') else None)
+    H='HH Coverages'; O='Other Coverages'
+    r3=cov_rows([(H,'Daily target (HH)','tg','n'),(H,'Coverage (HH)','hh','n'),(H,'Same-day coverage: missed children','sd','n'),(H,'Total coverage (HH)','tot','n'),(H,'% total HH coverage','pct','p'),
+        (O,'MMP covered','mmp','n'),(O,'Guests covered','guests','n'),(O,'Vaccinated at school','school','n'),(O,'Vaccinated in streets','streets','n'),(O,'Vaccinated at transit points','transit','n'),(O,'Vaccinated at fixed centres','fixed','n')],None)
+    s3=gtable(prs,hdr,'Summary of HH and other coverages by district · Day-1','Comparison with last 2 campaigns · same days · district-wise','PART 1 · COVERAGES',dn,r3,lambda l,v:(OKF if v>=95 else BADF) if l.startswith('% total') else None,hascat=True)
     E.tb(s3,230000,5900000,11700000,300000,'MMP coverage is not included in total coverage. Green = 95% benchmark met, red = not met. NID Dec: control room data before catch-up.',10)
-    r4=cov_rows([('Recorded NA','recna','n'),('Recorded refusals','recref','n'),('Total recorded missed','rec','n'),('Covered NA','covna','n'),('Covered refusals','covref','n'),('Total covered missed','sd','n'),
-        ('% same-day missed coverage','sdpct','p'),('Still NA','sna','n'),('Still refusals','sref','n'),('Total still missed','still','n'),('% still missed against recorded','stillrec','p'),('% still missed against HH target','stilltg','p'),('Zero dose children','zero','n')],None)
-    s4=gtable(prs,hdr,'Summary of missed children by district · Day-1','Comparison with last 2 campaigns · same days · district-wise','PART 1 · COVERAGES',dn,r4,lambda l,v:(OKF if v>=40 else BADF) if l.startswith('% same-day') else None,rowh=300000)
+    A='Recorded missed'; B='Covered missed'; Cc='Still missed'
+    r4=cov_rows([(A,'Recorded NA','recna','n'),(A,'Recorded refusals','recref','n'),(A,'Total recorded missed','rec','n'),(B,'Covered NA','covna','n'),(B,'Covered refusals','covref','n'),(B,'Total covered missed','sd','n'),
+        (B,'% same-day missed coverage','sdpct','p'),(Cc,'Still NA','sna','n'),(Cc,'Still refusals','sref','n'),(Cc,'Total still missed','still','n'),(Cc,'% still missed against recorded','stillrec','p'),(Cc,'% still missed against HH target','stilltg','p'),('Other','Zero dose children','zero','n')],None)
+    s4=gtable(prs,hdr,'Summary of missed children by district · Day-1','Comparison with last 2 campaigns · same days · district-wise','PART 1 · COVERAGES',dn,r4,lambda l,v:(OKF if v>=40 else BADF) if l.startswith('% same-day') else None,rowh=300000,hascat=True)
     E.tb(s4,230000,6000000,11700000,300000,'Same-day missed coverage benchmark: 40% or more (green). Still missed = recorded minus covered the same day, before catch-up.',10)
     return [s3,s4]
 def dec_cov():
@@ -121,7 +146,7 @@ def sep_rows():
 def icm_tables(prs,hdr,dn):
     R=[sep_rows(),E.nov_icm,E.dec_icm]
     ST=[[E.icm_stats(E.D(R[c],dd) if dd else R[c]) for c in range(3)] for dd in GK]
-    def mk(defs): return [(lab,kind,[[ (f(ST[g][c]) ) for c in range(3)] for g in range(6)]) for lab,kind,f in defs]
+    def mk(defs): return [(None,lab,kind,[[ (f(ST[g][c]) ) for c in range(3)] for g in range(5)]) for lab,kind,f in defs]
     pc=lambda a,b:(100*a/b if b else None)
     d11=[('Total clusters taken','n',lambda s:s['cl']),('Total children checked','n',lambda s:s['ch']),('Total vaccinated children','n',lambda s:s['vac']),('Total missed','n',lambda s:s['miss']),
          ('% on recall','p',lambda s:pc(s['vac'],s['ch'])),('Seen %','p',lambda s:pc(s['fm'],s['seen'])),('Missed: team did not visit house (NT)','n',lambda s:s['nt']),('Team visited but missed child (TVBMC)','n',lambda s:s['tv']),('Fake finger marking (FFM)','n',lambda s:s['ffm'])]
@@ -173,18 +198,20 @@ def _tm(rows,c):
         a=[x for x in rows if x.get('cold_chain','')!='']; return sum(1 for x in a if c[3:] in x['cold_chain']),len(a)
     a=[x for x in rows if x[c] in('0','1')]; return sum(1 for x in a if x[c]=='1'),len(a)
 def proc_tables(prs,hdr,dn):
-    dl='Day-'+str(max(E.DAY)) if len(E.DAY)>1 else 'Day-'+E.DAY
+    dl=E.DAYTXT
+    AICC=[x for x in E.load('/tmp/nd/ICM AIC*/*.csv') if x['g1_Cday'] in E.DSET]; TEAMC=[x for x in E.load('/tmp/nd/ICM Team*/*.csv') if x['g1_day'] in E.DSET]
+    cum=' (cumulative)' if len(E.DAY)>1 else ''
     out=[]
-    def make(title,rowsfn,inds,label,bmfn,per,page_title):
+    def make(title,rowsfn,inds,label,bmfn,per,pctonly=False):
         pages=[inds[i:i+per] for i in range(0,len(inds),per)]
         for pi,pg in enumerate(pages,1):
-            sl=E.new_slide(prs,hdr,title+(f' ({pi}/{len(pages)})' if len(pages)>1 else '')+' · '+dl,f'{E.CAMP} · {dl} data only · number and % of {label} meeting each indicator','PART 3 · PROCESS INDICATORS',dn)
+            sl=E.new_slide(prs,hdr,title+(f' ({pi}/{len(pages)})' if len(pages)>1 else '')+' · '+dl+cum,f'{E.CAMP} · {dl}{cum} · '+('% of' if pctonly else 'number and % of')+f' {label} meeting each indicator','PART 3 · PROCESS INDICATORS',dn)
             body=[];vals=[]
             for dd,g in zip(GK,GN):
                 rr=rowsfn(dd)
                 row=[g,len(rr)]; vr=[]
                 for nm,f in pg:
-                    a,b=f(rr); row.append(f'{a}/{b} ({100*a/b:.0f}%)' if b else '–'); vr.append((nm,100*a/b if b else None))
+                    a,b=f(rr); row.append((f'{100*a/b:.0f}%' if pctonly else f'{a}/{b} ({100*a/b:.0f}%)') if b else '–'); vr.append((nm,100*a/b if b else None))
                 body.append(row); vals.append(vr)
             def cf(i,j,v):
                 if j<2: return dict(bold=True,fill='E8F1EE') if body[i][0]=='Division' else (dict(bold=True) if j==0 else None)
@@ -195,10 +222,10 @@ def proc_tables(prs,hdr,dn):
             E.add_table(sl,['District',f'# of {label} monitored']+[nm for nm,_ in pg],body,cw0+[w]*nc,top=1250000,rowh=620000,sz=12 if nc<=6 else 11,cellfn=cf,left=350000)
             E.tb(sl,457200,5500000,11200000,500000,'Green meets the benchmark (100%'+('; Female 80%' if label=='teams' else '')+'), red is below.',11)
             out.append(sl)
-    aic=lambda dd:E.D(E.dec_aic,dd) if dd else E.dec_aic
-    tm=lambda dd:E.D(E.dec_team,dd) if dd else E.dec_team
-    make('AIC monitoring by district',aic,[(nm,(lambda f:(lambda rr:(sum(1 for x in rr if f(x)),len(rr))))(f)) for nm,f in AIC_IND],'AICs',lambda nm:100.0,9,'')
+    aic=lambda dd:E.D(AICC,dd) if dd else AICC
+    tm=lambda dd:E.D(TEAMC,dd) if dd else TEAMC
+    make('AIC monitoring by district',aic,[(nm,(lambda f:(lambda rr:(sum(1 for x in rr if f(x)),len(rr))))(f)) for nm,f in AIC_IND],'AICs',lambda nm:100.0,9)
     aic_out=out[:]; 
     out2=[]; out.clear()
-    make('Team monitoring by district',tm,[(nm,(lambda c:(lambda rr:_tm(rr,c)))(c)) for nm,c in TEAM_IND],'teams',lambda nm:80.0 if nm=='Female' else 100.0,6,'')
+    make('Team monitoring by district',tm,[(nm,(lambda c:(lambda rr:_tm(rr,c)))(c)) for nm,c in TEAM_IND],'teams',lambda nm:80.0 if nm=='Female' else 100.0,6,True)
     return aic_out,out[:]

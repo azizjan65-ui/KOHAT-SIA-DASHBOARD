@@ -828,17 +828,20 @@ def div_slides(prs,hdr,dn):
         return [m,len(nt),int(sum(nt.values())),len(tv),int(sum(tv.values())),len(ff),int(sum(ff.values())),b]
     out=[]
     s1=new_slide(prs,hdr,'ICM findings by district: number of UCs · Day-1',f'{CAMP} · UCs reporting NTs, TVBMCs and FFM, and UCs below 90% recall','PART 2 · ICM',dn)
-    body=[[dd.title()]+row(dec_icm,dd) for dd in DISTS]+[['Division']+row(dec_icm)]
+    def _r(dd=None):
+        r=row(dec_icm,dd) if dd else row(dec_icm); return r+[f'{100*r[7]/r[0]:.0f}%' if r[0] else '–']
+    body=[[dd.title()]+_r(dd) for dd in DISTS]+[['Division']+_r()]
     cat=D(cat_rows,'ALL')
     def cu(dd):
         r=[x for x in cat if (dd is None or x['district_name']==dd) and x['finding']=='0' and x['hh_type'] in('1','2')]
         return len({x['uc_name'] for x in r}),len(r)
-    hd=['District','UCs monitored','UCs with NT','NT (houses)','UCs with TVBMC','TVBMC children','UCs with FFM','FFM children','UCs below 90% recall']
+    hd=['District','UCs monitored','UCs with NT','NT (houses)','UCs with TVBMC','TVBMC children','UCs with FFM','FFM children','UCs below 90% recall','% UCs below 90% recall']
     def cf(i,j,v):
         if body[i][0]=='Division': return dict(fill='DCE6EE',color=NAVY,bold=True)
         if j in(2,4,6) and int(v)>0: return dict(color=RED,bold=True)
         if j==8 and int(v)>0: return dict(color=RED,bold=True)
-    add_table(s1,hd,body,[1500000,1250000,1150000,1150000,1250000,1250000,1150000,1150000,1400000],top=1350000,rowh=520000,sz=14,cellfn=cf)
+        if j==9 and v not in('0%','–'): return dict(color=RED,bold=True)
+    add_table(s1,hd,body,[1250000,1150000,1050000,1050000,1150000,1150000,1050000,1050000,1300000,1350000],top=1350000,rowh=520000,sz=13,cellfn=cf,left=300000)
     tb(s1,457200,5300000,11200000,500000,'UC counts are UCs with at least one NT house, TVBMC child or FFM child in the monitored clusters. Red = reported. UC-wise lists are in the district decks.',11)
     out.append(s1)
     s2=new_slide(prs,hdr,'UCs reporting: comparison with last 2 campaigns · Day-1','Kohat Division · same days compared · UCs with at least one case','PART 2 · ICM',dn)
@@ -870,7 +873,7 @@ def assemble(d):
         import divdeck as _dv
         _p1t=_dv.part1_tables(prs,sl[13],DN(d)); _p1c=_dv.part1_charts(prs,sl[13],DN(d))
         _s11,_s12,_s14=_dv.icm_tables(prs,sl[13],DN(d)); _cu=_dv.catchup_table(prs,sl[13],DN(d),D(cat_rows,'ALL')); _aic,_team=_dv.proc_tables(prs,sl[13],DN(d))
-        order=[sl[0],sl[1]]+_p1t+[_p1c[0],P1[1],P1[2],_p1c[1],_p1c[2],sl[12],_s11,_s12,EXTRA.get(d)[0] if EXTRA.get(d) else sl[15],_s14]+div_slides(prs,sl[13],DN(d))[:1]+[_cu,sl[23],sl[24]]+_aic+[sl[29]]+_team+[sl[35]]
+        order=[sl[0],sl[1]]+_p1t+[_p1c[0],P1[1],P1[2],_p1c[1],_p1c[2],sl[12],_s11,_s12,EXTRA.get(d)[0] if EXTRA.get(d) else sl[15],_s14]+div_slides(prs,sl[13],DN(d))[:1]+[_cu,sl[23]]+_aic+_team+[sl[35]]
         ffm_l=[]; mid=[]
     _mv=[x for x in mid]+[x for x in ffm_l]
     order=[x for x in order if all(x is not m for m in _mv)]
@@ -899,6 +902,7 @@ def assemble(d):
                     if t.startswith('All · '): r.text=t.replace('All · ','Kohat Division · ',1)
                     if t.strip()=='KOHAT': r.text=t.replace('KOHAT','KOHAT DIVISION')
                     elif t.startswith('Kohat · '): r.text=t.replace('Kohat · ','Kohat Division · ',1)
+                    if len(DAY)>1 and f'Day-{max(DAY)} · ' in r.text: r.text=r.text.replace(f'Day-{max(DAY)} · ',DAYTXT+' · ')
                     if ' of this district' in r.text: r.text=r.text.replace(' of this district',' of the division')
                     if 'UCs of this district' in r.text: r.text=r.text.replace('UCs of this district','UCs')
         for s_ in prs.slides:
