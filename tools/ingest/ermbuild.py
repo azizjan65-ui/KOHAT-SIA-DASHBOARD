@@ -42,8 +42,21 @@ for x in DATA['uc']:
         UCDISP[(x['d'],norm(x['u']))]=x['u']; UCLIST[x['d']][norm(x['u'])]=(x['u'],x['t'])
 def ucname(d,raw): return UCDISP.get((d,norm(raw)),raw.title())
 
+def _d3_pending():
+    if '3' not in DSET: return False
+    try:
+        import csv,glob
+        f=glob.glob('/mnt/user-data/uploads/Kohat Div Dashboard/Campaign Coverages/Export_tbl_controlroom NID Dec 2026.csv')[0]
+        return not any(x['Cday']=='3' and x['District'] in('HANGU','KARAK','KOHAT','KURRAM','ORAKZAI') for x in csv.DictReader(open(f,encoding='utf-8-sig')))
+    except Exception: return True
 def relabel(prs):
     if DAY=='1': return
+    if _d3_pending():
+        for sh in prs.slides[0].shapes:
+            if sh.has_text_frame:
+                for p in sh.text_frame.paragraphs:
+                    for r in p.runs:
+                        if r.text.strip().startswith('Campaign:') and 'Day-3 data pending' not in r.text: r.text=r.text.rstrip()+'  |  Day-3 data pending: figures cover Day-1+2 only'
     def fx(tf):
         for p in tf.paragraphs:
             for r in p.runs:
