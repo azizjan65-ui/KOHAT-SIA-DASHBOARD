@@ -114,8 +114,9 @@ def full(d):
     bump(prs)
     prs.part.rename_slide_parts([sid.rId for sid in prs.slides._sldIdLst])
     relabel(prs)
+    apply_cmp(prs)
     return prs
 if __name__=='__main__':
     import os
     for d in sys.argv[1:] or DISTS:
-        prs=full(d); out=f'/tmp/ermout/{d}_d{DAY}_full_dec.pptx'; prs.save(out); print(d,len(prs.slides),'saved')
+        prs=full(d); out=f'/tmp/ermout/{d}_d{DAY}_full_dec{SFX}.pptx'; prs.save(out); print(d,len(prs.slides),'saved')

@@ -9,7 +9,11 @@ from pptx.chart.data import CategoryChartData
 
 REPO='/home/claude/kohat-sia-dashboard/'
 EXTRA={}; NMX={}
-CAMP='NID Dec 2026'; PREV=['SNID Sep','SNID Nov']
+CAMP='NID Dec 2026'
+import os as _os
+CMPS=_os.environ.get('ERMCMP','sep-nov'); CSEL=[c for c in ('sep','nov') if c in CMPS.split('-')]
+SFX='' if CSEL==['sep','nov'] else '_'+'-'.join(CSEL)
+PREV=[f'SNID {c.title()}' for c in CSEL]
 import os
 DAY=os.environ.get('ERMDAY','1')
 if DAY=='all':
@@ -264,14 +268,16 @@ def build(d):
                     elif vals[2]<vals[1]: cell_set(r.cells[4],r.cells[4].text+' ▼',fill='D5F0DD',color=GREEN,bold=True)
     import charts as _ch
     def sh_(S_): return 100*S_['tv']/S_['miss'] if S_['miss'] else 0
+    if 'nov' in CSEL: BL,BLN=N,'Nov'
+    else: BL,BLN=icm_stats(D([x for x in load('/tmp/icx/ICM SNID Sep 2026/*.csv') if x['g1_dayofwork'] in DSET],d)),'Sep'
     its=[]
     if S['nt']>0: its.append((f"{S['nt']:,.0f} children were missed because the team did not visit the house (NT). The target is zero.",'bad'))
     else: its.append(('No house was skipped by the teams (NT = 0).','good'))
     for lab_,k_ in (('TVBMC (team visited but missed the child)','tv'),('Children away (NA)','na'),('Refusals','ref')):
-        a_=100*S[k_]/S['miss'] if S['miss'] else 0; b_=100*N[k_]/N['miss'] if N['miss'] else 0
+        a_=100*S[k_]/S['miss'] if S['miss'] else 0; b_=100*BL[k_]/BL['miss'] if BL['miss'] else 0
         up=a_>b_+0.05
-        its.append((f"{lab_}: {S[k_]:,.0f} children = {a_:.1f}% of missed (SNID Nov {b_:.1f}%)"+(' – higher than Nov.' if up else ' – not higher than Nov.'),'bad' if up else 'good'))
-    its.append((f"Total missed in ICM: {S['miss']:,.0f} (SNID Nov {N['miss']:,.0f}).",'info'))
+        its.append((f"{lab_}: {S[k_]:,.0f} children = {a_:.1f}% of missed (SNID {BLN} {b_:.1f}%)"+(f' – higher than {BLN}.' if up else f' – not higher than {BLN}.'),'bad' if up else 'good'))
+    its.append((f"Total missed in ICM: {S['miss']:,.0f} (SNID {BLN} {BL['miss']:,.0f}).",'info'))
     _ch.issues_panel(sl[14],8420000,1188720,3300000,4400000,'Issues to discuss',its,13)
     # ---- slide 16: recall by UC ----
     byuc=collections.defaultdict(list)
@@ -345,7 +351,7 @@ def build(d):
         v=[x['rc'] for x in DATA['uc'] if x['r']==rnd and (d=='ALL' or x['d']==d) and x.get('rc') is not None]
         return len(v),sum(1 for r_ in v if r_<.9)
     cmpR=[('SNID Sep',)+_ucset('SNID Sep 2026'),('SNID Nov',)+_ucset('SNID Nov 2026'),('NID Dec',len(ucrec),sum(1 for a_ in ucrec if a_[1]<90))]
-    cmpR=[c_ for c_ in cmpR if c_[1]]
+    cmpR=[c_ for c_ in cmpR if c_[1] and (c_[0]=='NID Dec' or c_[0][-3:].lower() in CSEL)]
     _cats=[c_[0]+(' ' if False else '') for c_ in cmpR]
     _bel=[round(100*c_[2]/c_[1]) for c_ in cmpR]
     _c17.stack100(s17,457200,1700000,6300000,4450000,_cats,[100-b_ for b_ in _bel],_bel,fs=14,gap=55,
@@ -403,7 +409,7 @@ def build(d):
         for k in set(nvn)|set(dcn)|set(old):
             sep=int(old[k][2]) if k in old and old[k][2].strip().isdigit() else 0
             nov=int(nvn.get(k,0)); dec=int(dcn.get(k,0))
-            if sep+nov+dec==0: continue
+            if (sep if 'sep' in CSEL else 0)+(nov if 'nov' in CSEL else 0)+dec==0: continue
             teh_,ucn=(disp[k] if k in disp else (old[k][0],old[k][1]))
             if k in disp: ucn,teh_=disp[k][0],disp[k][1]
             rows_.append([teh_,ucn,sep,nov,dec])
@@ -424,16 +430,17 @@ def build(d):
         def cf2(i,j,v):
             if body[i][0].startswith('Total'): return {'fill':'DCE6EE','color':NAVY,'bold':True}
             if j<2:
-                c_=sum(1 for q in body[i][2:5] if int(q)>0)
+                _ci=[2+k for k,cn in enumerate(('sep','nov')) if cn in CSEL]+[4]
+                c_=sum(1 for q in [body[i][k] for k in _ci] if int(q)>0)
                 if c_==3: return {'fill':'C9B3E8','color':'3B1F6B','bold':True}
                 if c_==2: return {'fill':'FFE08A','color':'6B4A00','bold':True}
                 return None
             if j==4 and int(v)>0: return {'fill':'E6A19A' if int(v)>=3 else 'F4C7C1','color':'7B1D14','bold':True}
             if j>=2: return _cf(i,j,v)
-        t=add_table(s_,['Tehsil','UC']+[f'{p} {label}' for p in PREV]+[f'{CAMP[:-5]} {label}'],body,list(colw),top=top,rowh=rh_,sz=sz_,cellfn=cf2,left=left)
+        t=add_table(s_,['Tehsil','UC']+[f'{p} {label}' for p in ['SNID Sep','SNID Nov']]+[f'{CAMP[:-5]} {label}'],body,list(colw),top=top,rowh=rh_,sz=sz_,cellfn=cf2,left=left)
         if hh: t.rows[0].height=Emu(hh)
         return t
-    LEG='Shading: light 1–2 · medium 3–9 · dark 10+.   UC name colour: yellow = reported in 2 of the 3 SIAs · purple = reported in all 3 SIAs.'
+    LEG='Shading: light 1–2 · medium 3–9 · dark 10+.   UC name colour: '+('yellow = reported in 2 of the 3 SIAs · purple = reported in all 3 SIAs.' if len(CSEL)==2 else 'yellow = reported in both SIAs.')
     def _head(rows_,label):
         nd=sum(1 for r in rows_ if r[4]>0); tdc=sum(r[4] for r in rows_)
         return (f'{nd} UCs reported {label} in {CAMP[:-5]}: {tdc:,} children in total',RED) if nd else (f'No {label} reported in {CAMP[:-5]}',GREEN)
@@ -801,7 +808,7 @@ def ffm_slides(prs,hdr,d,dn):
     tot=sum(g.values()); nuc=len({k[0] for k in g})
     pgs_=[items[i:i+14] for i in range(0,len(items),14)] or [[]]
     for pi,pg in enumerate(pgs_,1):
-        s=new_slide(prs,hdr,'Fake finger marking (FFM) by UC'+(f' ({pi}/{len(pgs_)})' if len(pgs_)>1 else '')+' · Day-1',f'{CAMP} · children found finger-marked but not vaccinated (SNID Nov: {fmt(N["ffm"])})','PART 2 · ICM',dn)
+        s=new_slide(prs,hdr,'Fake finger marking (FFM) by UC'+(f' ({pi}/{len(pgs_)})' if len(pgs_)>1 else '')+' · Day-1',f'{CAMP} · children found finger-marked but not vaccinated'+(f' (SNID Nov: {fmt(N["ffm"])})' if 'nov' in CSEL else '')+f'','PART 2 · ICM',dn)
         if pg:
             if pi==1: tb(s,457200,1100000,11000000,300000,f'{int(round(tot))} FFM children in {nuc} UCs',14,True,RED)
             add_table(s,['UC','Monitor','Designation','AIC','Team','FFM children'],[[k[0],k[1],k[2],k[3],k[4],int(round(v))] for k,v in pg],[2300000,2400000,1900000,1900000,1000000,1200000],top=1450000,rowh=300000,sz=11)
@@ -861,6 +868,61 @@ def div_slides(prs,hdr,dn):
     tb(s2,457200,5000000,11200000,500000,f'Catch-up clusters (NID Dec): {ct[1]} 0/0 or locked houses not matched in {ct[0]} UCs.',14,True,RED if ct[1] else GREEN)
     out.append(s2)
     return out
+def apply_cmp(prs):
+    """drop excluded campaigns from tables (columns) and wording."""
+    if len(CSEL)==2: return
+    import re as _re
+    from pptx.oxml.ns import qn
+    ex=[f'SNID {c.title()}' for c in ('sep','nov') if c not in CSEL]
+    for s_ in prs.slides:
+        for sh in list(s_.shapes):
+            if not sh.has_table: continue
+            tbl=sh.table; tb_=tbl._tbl; rows=tb_.findall(qn('a:tr'))
+            hdrtxt=lambda tr,c:''.join(t.text or '' for t in rows[tr].findall(qn('a:tc'))[c].iter(qn('a:t'))).strip()
+            ncol=len(tb_.tblGrid.findall(qn('a:gridCol')))
+            cols=[c for c in range(ncol) if any(any(hdrtxt(r,c).startswith(x) for x in ex) for r in range(min(2,len(rows))))]
+            if not cols: continue
+            grid=tb_.tblGrid; gcs=grid.findall(qn('a:gridCol')); tot=sum(int(g.get('w')) for g in gcs)
+            for c in sorted(cols,reverse=True):
+                for tr in tb_.findall(qn('a:tr')):
+                    tcs=tr.findall(qn('a:tc')); tc=tcs[c]
+                    if tc.get('hMerge')=='1':
+                        k=c-1
+                        while k>=0 and tcs[k].get('hMerge')=='1': k-=1
+                        sp=int(tcs[k].get('gridSpan','1'))-1
+                        if sp>1: tcs[k].set('gridSpan',str(sp))
+                        else: tcs[k].attrib.pop('gridSpan',None)
+                        tr.remove(tc)
+                    elif int(tc.get('gridSpan','1'))>1:
+                        nxt=tcs[c+1]; sp=int(tc.get('gridSpan'))-1
+                        old=nxt.find(qn('a:txBody')); new=__import__('copy').deepcopy(tc.find(qn('a:txBody')))
+                        if old is not None: nxt.replace(old,new)
+                        nxt.attrib.pop('hMerge',None)
+                        if sp>1: nxt.set('gridSpan',str(sp))
+                        tr.remove(tc)
+                    else: tr.remove(tc)
+                grid.remove(grid.findall(qn('a:gridCol'))[c])
+            gcs=grid.findall(qn('a:gridCol')); rem=sum(int(g.get('w')) for g in gcs)
+            for g in gcs: g.set('w',str(int(int(g.get('w'))*tot/rem)))
+    # wording
+    other=CSEL[0].title()
+    keep=f'SNID {other}'
+    reps=[('SNID Sep, SNID Nov and NID Dec',f'{keep} and NID Dec'),('SNID Sep, SNID Nov, NID Dec',f'{keep} and NID Dec'),('SNID Sep and SNID Nov',keep),('SNID Sep, SNID Nov',keep),
+          ('Comparison with last 2 campaigns','Comparison with last campaign'),('last 2 campaigns','last campaign'),('most recent 3 SIAs','most recent 2 SIAs'),('Compared with SNID Sep and SNID Nov',f'Compared with {keep}'),
+          ('compare with SNID Sep and SNID Nov',f'compare with {keep}'),('only SNID Sep and SNID Nov are shown',f'only {keep} is shown')]
+    def fx(tf):
+        for p in tf.paragraphs:
+            for r in p.runs:
+                t=r.text
+                for a,b in reps:
+                    if a in t: t=t.replace(a,b)
+                if t!=r.text: r.text=t
+    for s_ in prs.slides:
+        for sh in s_.shapes:
+            if sh.has_text_frame: fx(sh.text_frame)
+            if sh.has_table:
+                for r_ in sh.table.rows:
+                    for c_ in r_.cells: fx(c_.text_frame)
 def assemble(d):
     prs,sl,new,aic_sl,team_sl,sl0=build(d)
     # new = [s17,s18,NT pages...,TV pages...,s21]
@@ -894,6 +956,7 @@ def assemble(d):
             if sh.has_text_frame and sh.name=='TextBox 8' and sh.text_frame.text.strip().isdigit(): set_tf(sh.text_frame,str(k))
     bump(prs)
     relabel(prs)
+    apply_cmp(prs)
     if d=='ALL':
         def _fx(tf):
             for p in tf.paragraphs:
@@ -913,5 +976,5 @@ def assemble(d):
 
 if __name__=='__main__':
     for d in sys.argv[1:] or DISTS+['ALL']:
-        prs=assemble(d); out=f'/tmp/ermout/{d}_d{DAY}_ess_dec.pptx'
+        prs=assemble(d); out=f'/tmp/ermout/{d}_d{DAY}_ess_dec{SFX}.pptx'
         import os; os.makedirs('/tmp/ermout',exist_ok=True); prs.save(out); print(d,len(prs.slides),'saved')

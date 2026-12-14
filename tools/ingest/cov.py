@@ -52,7 +52,8 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
     rec=rows.get('Total recorded missed',[None]*3); cvd=rows.get('Total covered missed',[None]*3); stl=rows.get('Total still missed',[None]*3)
     sl=new_slide(prs,tmpl,'What happened to the missed children · Day-1','Recorded missed children: covered the same day vs still missed · SNID Sep, SNID Nov and NID Dec','PART 1 · COVERAGES',d,0)
     camps=['SNID Sep','SNID Nov','NID Dec' if nrep or True else 'NID Dec']
-    ok=[i for i in range(3) if rec[i]]
+    _E=__import__('ermbuild'); inc=['sep' in _E.CSEL,'nov' in _E.CSEL,True]
+    ok=[i for i in range(3) if rec[i] and inc[i]]
     cats=[camps[i]+('*' if i==2 else '') for i in ok]
     pc=[100*cvd[i]/rec[i] for i in ok]; ps=[100*stl[i]/rec[i] for i in ok]
     if 2 in ok:
@@ -118,6 +119,7 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
         x=457200+ci*5710000; w=5560000
         cats=[];ach=[];nach=[];la=[];ln=[]
         for lab,R in (('SNID Sep',SEP),('SNID Nov',NOV),('NID Dec',DEC)):
+            if lab!='NID Dec' and lab[-3:].lower() not in __import__('ermbuild').CSEL: continue
             g,h=stat(R,fld,thr)
             if g:
                 pa=round(100*(g-h)/g); cats.append(lab+('*' if lab=='NID Dec' else '')); ach.append(pa); nach.append(100-pa)

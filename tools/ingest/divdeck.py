@@ -5,7 +5,8 @@ import charts as C_
 from pptx.util import Emu
 from pptx.enum.text import PP_ALIGN
 DISTS=E.DISTS; GN=[d.title() for d in DISTS]+['Division']; GK=DISTS+[None]
-CAMPS=[('SNID Sep 2026','Sep'),('SNID Nov 2026','Nov'),('NID Dec 2026','Dec')]
+CAMPS=[c for c in [('SNID Sep 2026','Sep'),('SNID Nov 2026','Nov'),('NID Dec 2026','Dec')] if c[1]=='Dec' or c[1].lower() in E.CSEL]
+NC=len(CAMPS)
 n=E.n; fmt=E.fmt
 OKF='D5F0DD'; BADF='F8D7D3'
 def _num(v,kind):
@@ -17,14 +18,14 @@ def gtable(prs,hdr,title,sub,part,dn,rows,rulefn=None,rowh=330000,sz=9,hascat=Fa
     from pptx.enum.shapes import MSO_SHAPE
     from pptx.dml.color import RGBColor
     from pptx.util import Pt
-    catw=1050000 if hascat else 0; indw=1750000 if hascat else 2000000; nw=580000; sp=60000; left=230000; top=1130000
+    catw=1050000 if hascat else 0; indw=1750000 if hascat else 2000000; nw=1740000//NC; sp=60000; left=230000; top=1130000
     cw=([catw] if hascat else [])+[indw]
     for g in range(5):
-        cw+=[nw]*3+([sp] if g<4 else [])
+        cw+=[nw]*NC+([sp] if g<4 else [])
     base=2 if hascat else 1
     for g in range(5):
-        x=left+catw+indw+g*(3*nw+sp)
-        sh=sl.shapes.add_shape(MSO_SHAPE.RECTANGLE,Emu(x),Emu(top),Emu(3*nw),Emu(300000))
+        x=left+catw+indw+g*(NC*nw+sp)
+        sh=sl.shapes.add_shape(MSO_SHAPE.RECTANGLE,Emu(x),Emu(top),Emu(NC*nw),Emu(300000))
         sh.fill.solid(); sh.fill.fore_color.rgb=RGBColor.from_string(E.NAVY); sh.line.fill.background()
         tf=sh.text_frame; p=tf.paragraphs[0]; p.alignment=PP_ALIGN.CENTER; r=p.add_run(); r.text=GN[g]; r.font.size=Pt(11); r.font.bold=True; r.font.name='Calibri'; r.font.color.rgb=RGBColor.from_string('FFFFFF')
         tf.margin_top=tf.margin_bottom=0
@@ -33,26 +34,26 @@ def gtable(prs,hdr,title,sub,part,dn,rows,rulefn=None,rowh=330000,sz=9,hascat=Fa
         row=([cat if cat!=prev else ''] if hascat else [])+[lab]
         prev=cat
         for g in range(5):
-            row+=[_num(vals[g][c],kind) for c in range(3)]+([''] if g<4 else [])
+            row+=[_num(vals[g][c],kind) for c in range(NC)]+([''] if g<4 else [])
         body.append(row)
     def mp(j):
         o=j-base
         if o<0: return None
-        return o//4,o%4
+        return o//(NC+1),o%(NC+1)
     def cf(i,j,v):
         if hascat and j==0: return dict(fill='DCE6EE',color=E.NAVY,bold=True)
         if j==base-1: return dict(bold=True)
         g,c=mp(j)
-        if c==3: return dict(fill='FFFFFF')
+        if c==NC: return dict(fill='FFFFFF')
         lab=rows[i][1]; val=rows[i][3][g][c]
         o={}
         if rulefn and val is not None:
             f=rulefn(lab,val)
             if f: o['fill']=f
-        if c==2: o['bold']=True
+        if c==NC-1: o['bold']=True
         return o or None
     hd=(['Category'] if hascat else [])+['Indicator']
-    for g in range(5): hd+=['Sep','Nov','Dec']+(['']  if g<4 else [])
+    for g in range(5): hd+=[l for _,l in CAMPS]+(['']  if g<4 else [])
     t2=E.add_table(sl,hd,body,cw,top=top+300000,rowh=rowh,sz=sz,cellfn=cf,left=left)
     from pptx.dml.color import RGBColor as _R
     for ri,r in enumerate(t2.rows):
@@ -60,7 +61,7 @@ def gtable(prs,hdr,title,sub,part,dn,rows,rulefn=None,rowh=330000,sz=9,hascat=Fa
             c.margin_left=c.margin_right=Emu(18000)
             if j>=base:
                 for p in c.text_frame.paragraphs: p.alignment=PP_ALIGN.CENTER
-                if mp(j)[1]==3 and ri==0: c.fill.solid(); c.fill.fore_color.rgb=_R.from_string('FFFFFF')
+                if mp(j)[1]==NC and ri==0: c.fill.solid(); c.fill.fore_color.rgb=_R.from_string('FFFFFF')
     if hascat:
         i=0
         while i<len(rows):
@@ -73,7 +74,7 @@ def cov_rows(keys_labels,kind_map):
     S=[[ _cov.dec_summary(dd or 'ALL',E.DATA,rnd) for rnd,_ in CAMPS] for dd in GK]
     out=[]
     for cat,lab,key,kind in keys_labels:
-        out.append((cat,lab,kind,[[ (S[g][c][key] if S[g][c] else None) for c in range(3)] for g in range(5)]))
+        out.append((cat,lab,kind,[[ (S[g][c][key] if S[g][c] else None) for c in range(NC)] for g in range(5)]))
     return out
 def part1_tables(prs,hdr,dn):
     H='HH Coverages'; O='Other Coverages'
@@ -144,9 +145,9 @@ def part1_charts(prs,hdr,dn):
 def sep_rows():
     return [x for x in E.load('/tmp/icx/ICM SNID Sep 2026/*.csv') if x['g1_dayofwork'] in E.DSET and x['district_name'] in DISTS]
 def icm_tables(prs,hdr,dn):
-    R=[sep_rows(),E.nov_icm,E.dec_icm]
-    ST=[[E.icm_stats(E.D(R[c],dd) if dd else R[c]) for c in range(3)] for dd in GK]
-    def mk(defs): return [(None,lab,kind,[[ (f(ST[g][c]) ) for c in range(3)] for g in range(5)]) for lab,kind,f in defs]
+    RA={'Sep':sep_rows(),'Nov':E.nov_icm,'Dec':E.dec_icm}; R=[RA[l] for _,l in CAMPS]
+    ST=[[E.icm_stats(E.D(R[c],dd) if dd else R[c]) for c in range(NC)] for dd in GK]
+    def mk(defs): return [(None,lab,kind,[[ (f(ST[g][c]) ) for c in range(NC)] for g in range(5)]) for lab,kind,f in defs]
     pc=lambda a,b:(100*a/b if b else None)
     d11=[('Total clusters taken','n',lambda s:s['cl']),('Total children checked','n',lambda s:s['ch']),('Total vaccinated children','n',lambda s:s['vac']),('Total missed','n',lambda s:s['miss']),
          ('% on recall','p',lambda s:pc(s['vac'],s['ch'])),('Seen %','p',lambda s:pc(s['fm'],s['seen'])),('Missed: team did not visit house (NT)','n',lambda s:s['nt']),('Team visited but missed child (TVBMC)','n',lambda s:s['tv']),('Fake finger marking (FFM)','n',lambda s:s['ffm'])]
