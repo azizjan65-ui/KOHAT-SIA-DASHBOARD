@@ -52,3 +52,33 @@ def apply(prs, three=False, pending=False):
     lk=etree.SubElement(c,'{%s}spLocks'%A)
     for k in LOCKS: lk.set(k,'1')
     el=tb._element; el.getparent().remove(el); lay.shapes._spTree.append(el)
+    signature(prs)
+
+def signature(prs):
+    """Faded, locked 'Aziz' signature bottom-right on every slide (lives in the layouts; full-bleed background rectangles become slide backgrounds so it shows through)."""
+    W,H=prs.slide_width,prs.slide_height
+    layouts={}
+    for sl in prs.slides:
+        for sh in list(sl.shapes):
+            if sh.name=='Rectangle 1' and sh.left==0 and sh.top==0 and sh.width>=W-10 and sh.height>=H-10:
+                try:
+                    if sh.fill.type==1:
+                        col=sh.fill.fore_color.rgb; sl.background.fill.solid(); sl.background.fill.fore_color.rgb=col; sh._element.getparent().remove(sh._element)
+                except Exception: pass
+        layouts[sl.slide_layout.name]=sl.slide_layout
+    for lay in layouts.values():
+        for s in list(lay.shapes):
+            if s.name=='Signature': s._element.getparent().remove(s._element)
+        # build via a throw-away slide textbox, then move to the layout
+        sl0=prs.slides[0]
+        tb=sl0.shapes.add_textbox(Emu(9250000),Emu(6400000),Emu(1700000),Emu(330000)); tb.name='Signature'
+        tf=tb.text_frame; tf.word_wrap=True
+        for a in ('margin_left','margin_right','margin_top','margin_bottom'): setattr(tf,a,0)
+        p=tf.paragraphs[0]; p.alignment=PP_ALIGN.RIGHT
+        r=p.add_run(); r.text='Aziz'; r.font.size=Pt(16); r.font.italic=True; r.font.name='Segoe Script'; r.font.color.rgb=RGBColor(0x8A,0x96,0xA3)
+        clr=r._r.rPr.find('{%s}solidFill'%A)[0]; al=etree.SubElement(clr,'{%s}alpha'%A); al.set('val','45000')
+        c=tb._element.nvSpPr.cNvSpPr
+        for e in c.findall('{%s}spLocks'%A): c.remove(e)
+        lk=etree.SubElement(c,'{%s}spLocks'%A)
+        for k in LOCKS: lk.set(k,'1')
+        el=tb._element; el.getparent().remove(el); lay.shapes._spTree.append(el)
