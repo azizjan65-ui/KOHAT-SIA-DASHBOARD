@@ -57,12 +57,13 @@ def relabel(prs):
             DT=DAYTXT; globals()['DAYTXT']='Day-'+max(DAY)
             walk(sl.shapes); globals()['DAYTXT']=DT
         else: walk(sl.shapes)
-def D(rows,d,key='district_name'): return [x for x in rows if x[key]==d]
+def D(rows,d,key='district_name'): return rows if d=='ALL' else [x for x in rows if x[key]==d]
+def DN(d): return 'Kohat Division' if d=='ALL' else d.title()
 def fmt(v): return f"{int(round(v)):,}"
 def pct(a,b,dp=0): return '' if not b else f"{100*a/b:.{dp}f}%"
 
 # ---------- pptx helpers ----------
-def load_deck(d): return Presentation(io.BytesIO(base64.b64decode(open(f'{REPO}decks/{d}_d1_ess.pptx.txt').read())))
+def load_deck(d): return Presentation(io.BytesIO(base64.b64decode(open(f"{REPO}decks/{'KOHAT' if d=='ALL' else d}_d1_ess.pptx.txt").read())))
 def set_tf(tf,text):
     ps=tf.paragraphs; r=None
     for p in ps:
@@ -179,7 +180,7 @@ def build(d):
     pairs=[('SNID Nov 2026',CAMP),('02 Nov 2026',DAYLBL),('Monday, 2 November 2026',DAYLONG),('SNID May and SNID Sep','SNID Sep and SNID Nov'),('Independent campaign monitoring','Intra-campaign monitoring')]
     for s_ in sl0: replace_all(s_,pairs)
     hdr=sl[13]   # template header slide
-    dn=d.title()
+    dn=DN(d)
     di=D(dec_icm,d); ni=D(nov_icm,d); S=icm_stats(di); N=icm_stats(ni)
     SS=icm_stats(D([x for x in load('/tmp/icx/ICM SNID Sep 2026/*.csv') if x['g1_dayofwork'] in DSET],d)) if DAY!='1' else None
     # ---- old values for Sep column ----
@@ -291,6 +292,19 @@ def build(d):
     import charts as _ch2
     ritems=[(a[0],round(a[1],1)) for a in sorted(ucrec,key=lambda a:-a[1])]
     RECALL=[]
+    if d=='ALL':
+        _it=[]
+        for _dd in DISTS:
+            _st=icm_stats(D(dec_icm,_dd))
+            if _st['ch']: _it.append((_dd.title(),round(100*_st['vac']/_st['ch'],1)))
+        _it.sort(key=lambda a:-a[1]); _st=icm_stats(dec_icm if DAY!='x' else dec_icm); _tot=round(100*_st['vac']/max(1,_st['ch']),1)
+        s_=new_slide(prs,hdr,'ICM recall by district, best to worst · Day-1',f'{CAMP} · Day-1 · {len(_it)} districts','PART 2 · ICM',dn)
+        _nb=sum(1 for a in _it if a[1]<90)
+        _ch2.box(s_,457200,1130000,11270000,430000,f'Kohat Division {_tot}% · {_nb} of {len(_it)} districts below the 90% ICM recall benchmark','F8D7D3' if _nb else 'D5F0DD',RED if _nb else GREEN,15)
+        _its=_it+[('Division',_tot)]
+        _ch2.hbar(s_,457200,1640000,11270000,4500000,[p[0] for p in _its],[p[1] for p in _its],[GREEN if p[1]>=90 else RED for p in _its],axmax=115,fs=14,gap=40)
+        tb(s_,457200,6260000,11200000,300000,'Green meets the 90% ICM recall benchmark, red is below.',11)
+        RECALL.append(s_); ritems=None
     if ritems:
         rpages=_ch2.chunks(len(ritems),20,2); nbel=sum(1 for a in ritems if a[1]<90)
         for pi,pg in enumerate(rpages,1):
@@ -325,10 +339,10 @@ def build(d):
             rows_=nov_icm if 'Nov' in rnd else [x for x in load('/tmp/icx/ICM SNID Sep 2026/*.csv') if x['g1_dayofwork'] in DSET]
             by_=collections.defaultdict(list)
             for x in rows_:
-                if x['district_name']==d: by_[x['uc_name']].append(x)
+                if d=='ALL' or x['district_name']==d: by_[x['uc_name']].append(x)
             v=[icm_stats(z)['vac']/max(1,icm_stats(z)['ch']) for z in by_.values()]
             return len(v),sum(1 for r_ in v if r_<.9)
-        v=[x['rc'] for x in DATA['uc'] if x['r']==rnd and x['d']==d and x.get('rc') is not None]
+        v=[x['rc'] for x in DATA['uc'] if x['r']==rnd and (d=='ALL' or x['d']==d) and x.get('rc') is not None]
         return len(v),sum(1 for r_ in v if r_<.9)
     cmpR=[('SNID Sep',)+_ucset('SNID Sep 2026'),('SNID Nov',)+_ucset('SNID Nov 2026'),('NID Dec',len(ucrec),sum(1 for a_ in ucrec if a_[1]<90))]
     cmpR=[c_ for c_ in cmpR if c_[1]]
@@ -375,7 +389,7 @@ def build(d):
         old={}
         fld='nt' if key=='team_miss_house' else 'tv'
         for x in DATA['icmn']:
-            if x['r']=='SNID Sep 2026' and x['d']==d and x['y'] in DAYI and x[fld]>0:
+            if x['r']=='SNID Sep 2026' and (d=='ALL' or x['d']==d) and x['y'] in DAYI and x[fld]>0:
                 kk=norm(x['u']); t0=old.get(kk,(x['t'].title(),x['u'],0)); old[kk]=(t0[0],t0[1],str(int(int(t0[2])+x[fld])))
         ucs=set(); rows_=[]
         nov_by=collections.defaultdict(float)
@@ -736,9 +750,9 @@ def _czrows(v):
     mm=[x for x in v if x['finding']=='0']
     return dict(cl=len({x['unique_id'] for x in v}),ck=len(v),mt=len(v)-len(mm),nm=len(mm),ch=sum(n(x['total_children']) for x in mm),v=sum(n(x['f_vaccinated']) for x in mm),u=sum(n(x['f_un_vaccinated']) for x in mm))
 def _czdata(rnd,d):
-    rows=[x for x in DATA['icz'] if x['r']==rnd and x['d']==d and x['y'] in DAYI]
+    rows=[x for x in DATA['icz'] if x['r']==rnd and (d=='ALL' or x['d']==d) and x['y'] in DAYI]
     g=lambda k:sum(x[k] or 0 for x in rows); ck,nm=g('ck'),g('nm')
-    return dict(cl=sum(x['cl'] for x in DATA['cup'] if x['r']==rnd and x['d']==d and x['y'] in DAYI),ck=ck,mt=ck-nm,nm=nm,ch=g('ch'),v=g('v'),u=g('u'))
+    return dict(cl=sum(x['cl'] for x in DATA['cup'] if x['r']==rnd and (d=='ALL' or x['d']==d) and x['y'] in DAYI),ck=ck,mt=ck-nm,nm=nm,ch=g('ch'),v=g('v'),u=g('u'))
 def catchup_slides(prs,hdr,d,dn):
     cr=D(cat_rows,d); out=[]
     sl=new_slide(prs,hdr,'Catch-up clusters: 0/0 and locked houses · Day-1',f'{CAMP} · monitors re-checked the 0/0 (zero-dose) and locked houses listed by the teams','PART 2 · ICM',dn)
@@ -756,6 +770,14 @@ def catchup_slides(prs,hdr,d,dn):
     items=sorted(g.items(),key=lambda a:(-a[1],a[0][0]))
     hdrs=['UC','Monitor','Designation','House type','HH not matched','Children in HH','Not vaccinated']
     def rws(pg): return [[k[0],k[1],k[2],k[3],v,fmt(ch[k]),fmt(un[k])] for k,v in pg]
+    if d=='ALL':
+        rd=[]
+        for dd in DISTS+[None]:
+            rr=[x for x in cr if (dd is None or x['district_name']==dd) and x['hh_type'] in('1','2')]
+            nm_=[x for x in rr if x['finding']=='0']
+            rd.append([dd.title() if dd else 'Division',len({x['unique_id'] for x in rr}),len(rr),len(nm_),pct(len(nm_),len(rr),2) or '–',len({x['uc_name'] for x in nm_})])
+        add_table(sl,['District','Clusters','HH checked','HH not matched','% not matched','UCs with mismatch'],rd,[1100000,900000,1000000,1000000,1000000,1050000],top=1250000,rowh=480000,sz=12,left=5100000,cellfn=lambda i,j,v:(dict(fill='DCE6EE',color=NAVY,bold=True) if rd[i][0]=='Division' else (dict(color=RED,bold=True) if j in(3,5) and int(v)>0 else None)))
+        out.append(sl); return out
     if items:
         tb(sl,5100000,1250000,6700000,330000,f'{sum(g.values())} houses not matched in {len({k[0] for k in g})} UCs',15,True,RED)
         add_table(sl,hdrs,rws(items[:10]),[1200000,1050000,1150000,700000,850000,800000,950000],top=1600000,rowh=380000,sz=11,left=5100000)
@@ -786,13 +808,67 @@ def ffm_slides(prs,hdr,d,dn):
         else: tb(s,457200,1300000,11000000,400000,'No FFM reported on Day-1.',18,True,GREEN)
         out.append(s)
     return out
+def div_slides(prs,hdr,dn):
+    sep_rows=[x for x in load('/tmp/icx/ICM SNID Sep 2026/*.csv') if x['g1_dayofwork'] in DSET]
+    def cnt(rows,fld):
+        g=collections.defaultdict(float)
+        for x in rows: g[(x['district_name'],x['uc_name'])]+=n(x[fld])
+        return {k:v for k,v in g.items() if v>0}
+    def below(rows):
+        by=collections.defaultdict(list)
+        for x in rows: by[(x['district_name'],x['uc_name'])].append(x)
+        r=0; m=0
+        for k,v in by.items():
+            st=icm_stats(v); m+=1
+            if st['ch'] and 100*st['vac']/st['ch']<90: r+=1
+        return m,r
+    def row(rows,dist=None):
+        rr=[x for x in rows if dist is None or x['district_name']==dist]
+        nt=cnt(rr,'team_miss_house'); tv=cnt(rr,'team_miss_child'); ff=cnt(rr,'notv_fm'); m,b=below(rr)
+        return [m,len(nt),int(sum(nt.values())),len(tv),int(sum(tv.values())),len(ff),int(sum(ff.values())),b]
+    out=[]
+    s1=new_slide(prs,hdr,'ICM findings by district: number of UCs · Day-1',f'{CAMP} · UCs reporting NTs, TVBMCs and FFM, and UCs below 90% recall','PART 2 · ICM',dn)
+    body=[[dd.title()]+row(dec_icm,dd) for dd in DISTS]+[['Division']+row(dec_icm)]
+    cat=D(cat_rows,'ALL')
+    def cu(dd):
+        r=[x for x in cat if (dd is None or x['district_name']==dd) and x['finding']=='0' and x['hh_type'] in('1','2')]
+        return len({x['uc_name'] for x in r}),len(r)
+    hd=['District','UCs monitored','UCs with NT','NT (houses)','UCs with TVBMC','TVBMC children','UCs with FFM','FFM children','UCs below 90% recall']
+    def cf(i,j,v):
+        if body[i][0]=='Division': return dict(fill='DCE6EE',color=NAVY,bold=True)
+        if j in(2,4,6) and int(v)>0: return dict(color=RED,bold=True)
+        if j==8 and int(v)>0: return dict(color=RED,bold=True)
+    add_table(s1,hd,body,[1500000,1250000,1150000,1150000,1250000,1250000,1150000,1150000,1400000],top=1350000,rowh=520000,sz=14,cellfn=cf)
+    tb(s1,457200,5300000,11200000,500000,'UC counts are UCs with at least one NT house, TVBMC child or FFM child in the monitored clusters. Red = reported. UC-wise lists are in the district decks.',11)
+    out.append(s1)
+    s2=new_slide(prs,hdr,'UCs reporting: comparison with last 2 campaigns · Day-1','Kohat Division · same days compared · UCs with at least one case','PART 2 · ICM',dn)
+    def _rc(rnd):
+        v=[x['rc'] for x in DATA['uc'] if x['r']==rnd and x.get('rc') is not None]; return len(v),sum(1 for a in v if a<.9)
+    sepn={}; 
+    for x in DATA['icmn']:
+        if x['r']=='SNID Sep 2026' and x['y'] in DAYI:
+            k=(x['d'],x['u']); a=sepn.setdefault(k,[0,0]); a[0]+=x['nt']; a[1]+=x['tv']
+    Rs=[_rc('SNID Sep 2026')[0],sum(1 for a in sepn.values() if a[0]>0),0,sum(1 for a in sepn.values() if a[1]>0),0,'–',0,_rc('SNID Sep 2026')[1]]
+    Rn=row(nov_icm); Rn[0],Rn[7]=_rc('SNID Nov 2026')
+    R=[Rs,Rn,row(dec_icm)]
+    labs=[('UCs monitored by ICM',0),('UCs reporting NT (team missed house)',1),('UCs reporting TVBMC',3),('UCs reporting FFM',5),('UCs below 90% ICM recall',7)]
+    b2=[[l]+[R[c][i] for c in range(3)] for l,i in labs]
+    add_table(s2,['Indicator','SNID Sep','SNID Nov','NID Dec'],b2,[4200000,1700000,1700000,1700000],top=1350000,rowh=560000,sz=15,cellfn=lambda i,j,v:(dict(fill='E8F1EE',bold=True) if j==3 else None))
+    ct=cu(None); 
+    tb(s2,457200,5000000,11200000,500000,f'Catch-up clusters (NID Dec): {ct[1]} 0/0 or locked houses not matched in {ct[0]} UCs.',14,True,RED if ct[1] else GREEN)
+    out.append(s2)
+    return out
 def assemble(d):
     prs,sl,new,aic_sl,team_sl,sl0=build(d)
     # new = [s17,s18,NT pages...,TV pages...,s21]
     s17=new[0]; s21=new[-1]; nc=[x for x in new[1:-1] if any(sh.has_text_frame and sh.text_frame.text.startswith('UCs with no ICM cluster') for sh in x.shapes)]; mid=[x for x in new[1:-1] if all(x is not y for y in nc)]; s18=nc
     import cov as _cov; P1=_cov.part1(d,prs,sl[13],None,DATA,slide4=sl[3])
-    ffm_l=ffm_slides(prs,sl[13],d,d.title())
-    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17]+s18+mid+[s21]+catchup_slides(prs,sl[13],d,d.title())+ffm_l+(NMX.get(d) or [])+[sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
+    ffm_l=ffm_slides(prs,sl[13],d,DN(d))
+    order=[sl[0],sl[1],sl[2],sl[3]]+P1+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17]+s18+mid+[s21]+catchup_slides(prs,sl[13],d,DN(d))+ffm_l+(NMX.get(d) or [])+[sl[23],sl[24]]+aic_sl+[sl[29]]+team_sl+[sl[35]]
+    if d=='ALL':
+        _nm=(NMX.get(d) or [])[:1]
+        order=[sl[0],sl[1],sl[2],sl[3]]+P1[:-1]+[sl[12],sl[13],sl[14]]+(EXTRA.get(d) or [sl[15]])+[s17]+div_slides(prs,sl[13],DN(d))+[s21]+catchup_slides(prs,sl[13],d,DN(d))+_nm+[sl[23],sl[24],sl[29],sl[35]]
+        ffm_l=[]; mid=[]
     _mv=[x for x in mid]+[x for x in ffm_l]
     order=[x for x in order if all(x is not m for m in _mv)]
     _bi=next((i for i,x in enumerate(order) if any(sh.has_text_frame and sh.text_frame.text.startswith('Breakdown of missed children during ICM') for sh in x.shapes)),None)
@@ -812,9 +888,22 @@ def assemble(d):
             if sh.has_text_frame and sh.name=='TextBox 8' and sh.text_frame.text.strip().isdigit(): set_tf(sh.text_frame,str(k))
     bump(prs)
     relabel(prs)
+    if d=='ALL':
+        def _fx(tf):
+            for p in tf.paragraphs:
+                for r in p.runs:
+                    t=r.text
+                    if t.startswith('All · '): r.text=t.replace('All · ','Kohat Division · ',1)
+                    if t.strip()=='KOHAT': r.text=t.replace('KOHAT','KOHAT DIVISION')
+                    elif t.startswith('Kohat · '): r.text=t.replace('Kohat · ','Kohat Division · ',1)
+                    if ' of this district' in r.text: r.text=r.text.replace(' of this district',' of the division')
+                    if 'UCs of this district' in r.text: r.text=r.text.replace('UCs of this district','UCs')
+        for s_ in prs.slides:
+            for sh in s_.shapes:
+                if sh.has_text_frame: _fx(sh.text_frame)
     return prs
 
 if __name__=='__main__':
-    for d in sys.argv[1:] or DISTS:
+    for d in sys.argv[1:] or DISTS+['ALL']:
         prs=assemble(d); out=f'/tmp/ermout/{d}_d{DAY}_ess_dec.pptx'
         import os; os.makedirs('/tmp/ermout',exist_ok=True); prs.save(out); print(d,len(prs.slides),'saved')

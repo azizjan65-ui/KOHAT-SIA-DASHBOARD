@@ -1,3 +1,4 @@
+DALL=lambda k,d:d=='ALL' or k.startswith(d+'|')
 import csv,re,collections,glob,json,os
 from pptx.dml.color import RGBColor
 RDIR=(glob.glob('/mnt/user-data/uploads/Kohat Div Dashboard/Campaign Coverages/')+[''])[0]
@@ -28,11 +29,11 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
     import charts as C_
     from charts import hbar,multi,box,chunks
     if cov[0] is None: cov[0]=load_cov(DATA)
-    C=cov[0]; dn=d.title()
+    C=cov[0]; dn='Kohat Division' if d=='ALL' else d.title()
     SEP,NOV,DEC=C['SNID Sep 2026'],C['SNID Nov 2026'],C['NID Dec 2026']
-    nrep=sum(1 for k in DEC if k.startswith(d+'|')); ntot=len({(x.get('u') or x.get('n')) for x in DATA['uc'] if x.get('r')=='NID Dec 2026' and str(x.get('d','')).upper()==d.upper()}) or sum(1 for k in NOV if k.startswith(d+'|'))
+    nrep=sum(1 for k in DEC if DALL(k,d)); ntot=len({(x.get('u') or x.get('n')) for x in DATA['uc'] if x.get('r')=='NID Dec 2026' and (d=='ALL' or str(x.get('d','')).upper()==d.upper())}) or sum(1 for k in NOV if DALL(k,d))
     note=f'NID Dec: {nrep} of {ntot} UCs have reported Day-1 coverage so far; only those UCs are shown.' if nrep else 'NID Dec Day-1 coverage: no UC of this district has reported yet.'
-    keys=sorted({k for k in list(SEP)+list(NOV)+list(DEC) if k.startswith(d+'|')})
+    keys=sorted({k for k in list(SEP)+list(NOV)+list(DEC) if DALL(k,d)})
     info=lambda k:(DEC.get(k) or NOV.get(k) or SEP.get(k))
     PART='PART 1 · COVERAGES'
     slides=[]
@@ -68,6 +69,25 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
     slides.append(sl)
     # ---------- 2. UC bar charts (current campaign only) ----------
     def uc_charts(title,sub,fld,thr,label):
+        if d=='ALL':
+            DD=['HANGU','KARAK','KOHAT','KURRAM','ORAKZAI']; items=[]; T=[0,0,0,0]
+            for dd in DD:
+                vs=[v for k,v in DEC.items() if k.startswith(dd+'|')]
+                if not vs: continue
+                tg=sum(v['tg'] for v in vs); hh=sum(v['hh'] for v in vs); sd=sum(v['sd'] for v in vs); rc=sum(v['rec'] for v in vs)
+                val=100*(hh+sd)/tg if fld=='cov' else (100*sd/rc if rc else None)
+                if val is not None: items.append((dd.title(),val))
+                T[0]+=tg;T[1]+=hh;T[2]+=sd;T[3]+=rc
+            items.sort(key=lambda a:-a[1])
+            tot=100*(T[1]+T[2])/T[0] if fld=='cov' and T[0] else (100*T[2]/T[3] if T[3] else None)
+            sl=new_slide(prs,tmpl,title.replace(' by UC',' by district, best to worst')+' · Day-1',sub.replace(' by UC',' by district'),PART,d,0)
+            if not items:
+                box(sl,457200,1500000,11270000,800000,'No district has reported yet.','F3F6F9',C_.GREY,20); slides.append(sl); return
+            nb=sum(1 for a in items if a[1]<thr)
+            box(sl,457200,1130000,11270000,430000,f'Kohat Division {tot:.1f}% · {nb} of {len(items)} districts below the {thr}% benchmark','F8D7D3' if nb else 'D5F0DD',C_.RED if nb else C_.GREEN,15)
+            its=items+[('Division',tot)]
+            hbar(sl,457200,1640000,11270000,4500000,[p[0] for p in its],[round(p[1],1) for p in its],[C_.GREEN if p[1]>=thr else C_.RED for p in its],axmax=115,fs=14,gap=40)
+            sub_note(sl,f'Green meets the {thr}% benchmark, red is below. '+note,6260000); slides.append(sl); return
         items=sorted([(info(k)['u'],DEC[k][fld]) for k in keys if k in DEC and DEC[k][fld] is not None],key=lambda a:-a[1])
         n=len(items); below=sum(1 for a in items if a[1]<thr)
         if not n:
@@ -110,7 +130,7 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
     sub_note(sl,'Share = UCs that achieved (or did not achieve) the benchmark ÷ UCs with data. * '+note,6260000)
     slides.append(sl)
     # ---------- 3b. NA and refusals: covered vs still missed ----------
-    dk0=[v for k,v in DEC.items() if k.startswith(d+'|')]
+    dk0=[v for k,v in DEC.items() if DALL(k,d)]
     if dk0:
         S=lambda f:sum(v[f] for v in dk0)
         rn,rr_,cn,cr_=S('recna'),S('recref'),S('covna'),S('covref')
@@ -154,12 +174,12 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
 def dec_summary(d,DATA,rnd='NID Dec 2026'):
     f=RDIR+f'Export_tbl_controlroom {rnd}.csv'
     prof={x['k']:x for x in DATA['prof'] if x['r']==rnd}
-    rr=[x for x in csv.DictReader(open(f,encoding='utf-8-sig')) if x['District']==d and x['Cday'] in __import__('ermbuild').DSET and x['District']+'|'+_norm(x['UC']) in prof]
+    rr=[x for x in csv.DictReader(open(f,encoding='utf-8-sig')) if (d=='ALL' or x['District']==d) and x['Cday'] in __import__('ermbuild').DSET and x['District']+'|'+_norm(x['UC']) in prof]
     if not rr: return None
     g=lambda c:sum(_n(x[c]) for x in rr)
     tg=sum(prof[x['District']+'|'+_norm(x['UC'])]['hh'] for x in rr)/3
     hh=g('HH059');sd=g('CovNA059')+g('CovRef059');rec=g('RecNA059')+g('RecRef059')
     sna=g('RecNA059')-g('CovNA059');sref=g('RecRef059')-g('CovRef059')
-    ntot=sum(1 for k in prof if k.startswith(d+'|'))
+    ntot=sum(1 for k in prof if DALL(k,d))
     return dict(n=len({x['UC'] for x in rr}),ntot=ntot,tg=tg,hh=hh,sd=sd,tot=hh+sd,pct=100*(hh+sd)/tg,mmp=g('CovMob'),guests=g('Guests'),school=g('VaccinatedSchool'),streets=g('OutofH059'),transit=g('Transit059'),fixed=g('FixSite059'),
        recna=g('RecNA059'),recref=g('RecRef059'),rec=rec,covna=g('CovNA059'),covref=g('CovRef059'),sdpct=100*sd/rec if rec else 0,sna=sna,sref=sref,still=sna+sref,stillrec=100*(sna+sref)/rec if rec else 0,stilltg=100*(sna+sref)/tg,zero=g('ZeroRt'))
