@@ -11,9 +11,15 @@ REPO='/home/claude/kohat-sia-dashboard/'
 EXTRA={}; NMX={}
 CAMP='NID Dec 2026'; PREV=['SNID Sep','SNID Nov']
 import os
-DAY=os.environ.get('ERMDAY','1'); DSET=set(DAY); DAYI={int(c) for c in DAY}; DAYTXT='Day-'+'+'.join(sorted(DAY)) if len(DAY)>1 else 'Day-'+DAY
-_L={'1':('12 Dec 2026','Saturday, 12 December 2026'),'2':('13 Dec 2026','Sunday, 13 December 2026'),'12':('12-13 Dec 2026','12-13 December 2026 (cumulative)')}
-DAYLBL,DAYLONG=_L[DAY]
+DAY=os.environ.get('ERMDAY','1')
+if DAY=='all':
+    import csv as _csv,glob as _gl
+    DAY=''.join(sorted({r_['Cday'] for r_ in _csv.DictReader(open('/mnt/user-data/uploads/Kohat Div Dashboard/Campaign Coverages/Export_tbl_controlroom NID Dec 2026.csv',encoding='utf-8-sig')) if r_.get('TimeStamp')}))
+DSET=set(DAY); DAYI={int(c) for c in DAY}; DAYTXT='Day-'+'+'.join(sorted(DAY)) if len(DAY)>1 else 'Day-'+DAY
+_WD=['Saturday','Sunday','Monday','Tuesday','Wednesday']
+_dn=sorted(int(c) for c in DAY); _a,_b=_dn[0],_dn[-1]
+if len(_dn)==1: DAYLBL=f'{11+_a} Dec 2026'; DAYLONG=f'{_WD[_a-1]}, {11+_a} December 2026'
+else: DAYLBL=f'{11+_a}-{11+_b} Dec 2026'; DAYLONG=f'{11+_a}-{11+_b} December 2026 (cumulative)'
 DISTS=['HANGU','KARAK','KOHAT','KURRAM','ORAKZAI']
 NAVY='122B45';TEAL='0E6B62';GREEN='1E8449';RED='C0392B'
 def norm(s): return re.sub(r'[^A-Z0-9]','',(s or '').upper())
@@ -22,7 +28,7 @@ def norm(s): return re.sub(r'[^A-Z0-9]','',(s or '').upper())
 dec_icm=load('/tmp/nd/ICM NID DEC*/*.csv'); nov_icm=load('/tmp/nv/ICM SNID*/*.csv')
 dec_aic=load('/tmp/nd/ICM AIC*/*.csv'); dec_team=load('/tmp/nd/ICM Team*/*.csv')
 dec_icm=[x for x in dec_icm if x['g1_dayofwork'] in DSET]; nov_icm=[x for x in nov_icm if x['g1_dayofwork'] in DSET]
-PSET={'2'} if DAY=='12' else DSET
+PSET={max(DAY)} if len(DAY)>1 else DSET
 dec_aic=[x for x in dec_aic if x['g1_Cday'] in PSET]; dec_team=[x for x in dec_team if x['g1_day'] in PSET]
 s=open(REPO+'index.html',encoding='utf-8').read();i=s.find('const DATA=')+11;DATA,_=json.JSONDecoder().raw_decode(s[i:])
 UCDISP={}  # (dist,norm)->display
@@ -47,8 +53,8 @@ def relabel(prs):
                 for r in sh.table.rows:
                     for c in r.cells: fx(c.text_frame)
     for sl in prs.slides:
-        if DAY=='12' and any(sh.has_text_frame and sh.text_frame.text.strip().startswith('PART 3') for sh in sl.shapes):
-            DT=DAYTXT; globals()['DAYTXT']='Day-2'
+        if len(DAY)>1 and any(sh.has_text_frame and sh.text_frame.text.strip().startswith('PART 3') for sh in sl.shapes):
+            DT=DAYTXT; globals()['DAYTXT']='Day-'+max(DAY)
             walk(sl.shapes); globals()['DAYTXT']=DT
         else: walk(sl.shapes)
 def D(rows,d,key='district_name'): return [x for x in rows if x[key]==d]
