@@ -20,7 +20,7 @@ def apply(prs, three=False, pending=False):
                 sh.top=Emu(2150000); sh.height=Emu(1000000)
         if pending and not any(sh.name=='Pending note' for sh in sl.shapes):
             nb=sl.shapes.add_textbox(Emu(731520),Emu(3250000),Emu(6700000),Emu(330000)); nb.name='Pending note'
-            r=nb.text_frame.paragraphs[0].add_run(); r.text='Day-3 data pending: figures cover Day-1+2 only'; r.font.size=Pt(14); r.font.bold=True; r.font.name='Calibri'; r.font.color.rgb=RGBColor(0xF5,0xB7,0x4A)
+            r=nb.text_frame.paragraphs[0].add_run(); r.text='Day-3 coverage data pending: coverage figures cover Day-1+2 (ICM includes Day-3)'; r.font.size=Pt(14); r.font.bold=True; r.font.name='Calibri'; r.font.color.rgb=RGBColor(0xF5,0xB7,0x4A)
     for sh in list(sl.shapes):
         if sh.name=='Credit': sh._element.getparent().remove(sh._element)
     # layout: first layout with only placeholders other than the slide's current one

@@ -23,7 +23,7 @@ put('icmp',icmp_rows(icm,ucd,RN))
 put('icma',icma_rows(icm,ac,None,None,RN))
 # UC rows (ICM fields only; coverage fields stay null until coverage data is loaded)
 ucrows=[x for x in D['uc'] if x['r']==RN]
-if not ucrows:
+if True:
     base=[x for x in D['uc'] if x['r']=='SNID Nov 2026']
     byu=collections.defaultdict(list)
     for x in icm: byu[x['district_name']+'|'+norm(x['uc_name'])].append(x)
@@ -37,7 +37,14 @@ if not ucrows:
             o.pop('is_',None)
         else: o['ma']=0;o['pa']=0
         new.append(o)
-    D['uc']=D['uc']+new;print('uc',len(new))
+    if not ucrows: D['uc']=D['uc']+new
+    else:
+        nk={x['k']:x for x in new}
+        for r_ in ucrows:
+            n_=nk.get(r_['k'])
+            if n_:
+                for f_ in ('is','iv','rc','nt','tv','ma','pa','fs'): r_[f_]=n_.get(f_)
+    print('uc',len(new))
 # monitoring aggregates used by the AIC monitoring / ICM team monitoring pages
 D['mt']=[x for x in D['mt'] if x['r']!=RN]+mt_rows(tm,RN,'team')+mt_rows(aic,RN,'aic');print('mt')
 # monitoring summaries
