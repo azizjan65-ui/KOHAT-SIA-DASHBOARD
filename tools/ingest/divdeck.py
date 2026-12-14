@@ -14,30 +14,29 @@ def _num(v,kind):
 def gtable(prs,hdr,title,sub,part,dn,rows,rulefn=None,rowh=330000,sz=9):
     """rows: [(label,kind,[ [v_sep,v_nov,v_dec] x6 groups ])]"""
     sl=E.new_slide(prs,hdr,title,sub,part,dn)
-    lw=1800000; cw=[lw]+[560000]*18; left=230000
+    lw=1900000; cw=[lw]+[640000]*15; left=230000
     top=1130000
     from pptx.enum.shapes import MSO_SHAPE
     from pptx.dml.color import RGBColor
     from pptx.util import Pt
-    for g in range(6):
-        sh=sl.shapes.add_shape(MSO_SHAPE.RECTANGLE,Emu(left+lw+g*3*560000),Emu(top),Emu(3*560000),Emu(300000))
+    for g in range(5):
+        sh=sl.shapes.add_shape(MSO_SHAPE.RECTANGLE,Emu(left+lw+g*3*640000),Emu(top),Emu(3*640000),Emu(300000))
         sh.fill.solid(); sh.fill.fore_color.rgb=RGBColor.from_string(E.TEAL if g==5 else E.NAVY); sh.line.color.rgb=RGBColor.from_string('FFFFFF')
         tf=sh.text_frame; p=tf.paragraphs[0]; p.alignment=PP_ALIGN.CENTER; r=p.add_run(); r.text=GN[g]; r.font.size=Pt(10); r.font.bold=True; r.font.name='Calibri'; r.font.color.rgb=RGBColor.from_string('FFFFFF')
         tf.margin_top=tf.margin_bottom=0
     body=[]
     for lab,kind,vals in rows:
-        body.append([lab]+[_num(vals[g][c],kind) for g in range(6) for c in range(3)])
+        body.append([lab]+[_num(vals[g][c],kind) for g in range(5) for c in range(3)])
     def cf(i,j,v):
         if j==0: return dict(bold=True)
         g=(j-1)//3; c=(j-1)%3; lab=rows[i][0]; val=rows[i][2][g][c]
         o={}
-        if g==5: o['fill']='E8F1EE'
         if rulefn and val is not None:
             f=rulefn(lab,val)
             if f: o['fill']=f
         if c==2: o['bold']=True
         return o or None
-    t2=E.add_table(sl,['Indicator']+['Sep','Nov','Dec']*6,body,cw,top=top+300000,rowh=rowh,sz=sz,cellfn=cf,left=left)
+    t2=E.add_table(sl,['Indicator']+['Sep','Nov','Dec']*5,body,cw,top=top+300000,rowh=rowh,sz=sz,cellfn=cf,left=left)
     for tt in (t2,):
         for r in tt.rows:
             for c in r.cells:
