@@ -737,13 +737,13 @@ def _czdata(rnd,d):
 def catchup_slides(prs,hdr,d,dn):
     cr=D(cat_rows,d); out=[]
     sl=new_slide(prs,hdr,'Catch-up clusters: 0/0 and locked houses · Day-1',f'{CAMP} · monitors re-checked the 0/0 (zero-dose) and locked houses listed by the teams','PART 2 · ICM',dn)
-    Z=_czrows([x for x in cr if x['hh_type']=='1']); L=_czrows([x for x in cr if x['hh_type']=='2'])
+    Z=_czrows([x for x in cr if x['hh_type']=='1']); L=_czrows([x for x in cr if x['hh_type']=='2']); A=_czrows([x for x in cr if x['hh_type'] in('1','2')])
     def col(z): return [fmt(z['cl']),fmt(z['ck']),fmt(z['mt']),pct(z['mt'],z['ck'],1) or '–',fmt(z['nm']),pct(z['nm'],z['ck'],2) or '–',fmt(z['ch']),fmt(z['v']),fmt(z['u'])]
     labs=['Clusters taken','# of HH checked','HH matched','% of HH matched','HH not matched','% of HH not matched','Children in HH not matched','Vaccinated children','Unvaccinated children']
     red={4,5,8}
-    rows2=[[labs[i],col(Z)[i],col(L)[i]] for i in range(9)]
-    add_table(sl,['NID Dec by house type','0/0 houses','Locked houses'],rows2,[2150000,1250000,1250000],top=1250000,rowh=400000,sz=12,left=457200,cellfn=lambda i,j,v:(dict(color=RED,bold=True) if j>=1 and i in red and str(v) not in('0','0.00%','–','0.0%') else None))
-    tb(sl,457200,5330000,4700000,600000,'Matched = the monitor confirmed what the team recorded for the 0/0 or locked house. Not matched = the monitor\'s finding differed.',10)
+    rows2=[[labs[i],col(Z)[i],col(L)[i],col(A)[i]] for i in range(9)]
+    add_table(sl,['NID Dec by house type','0/0 houses','Locked houses','Total'],rows2,[1750000,950000,950000,900000],top=1250000,rowh=400000,sz=12,left=457200,cellfn=lambda i,j,v:(dict(color=RED,bold=True) if j>=1 and i in red and str(v) not in('0','0.00%','–','0.0%') else None))
+    tb(sl,457200,5330000,4500000,600000,'Matched = the monitor confirmed what the team recorded for the 0/0 or locked house. Not matched = the monitor\'s finding differed.',10)
     g=collections.Counter(); ch=collections.Counter(); un=collections.Counter()
     for x in cr:
         if x['finding']=='0' and x['hh_type'] in('1','2'):
@@ -752,9 +752,9 @@ def catchup_slides(prs,hdr,d,dn):
     hdrs=['UC','Monitor','Designation','House type','HH not matched','Children in HH','Not vaccinated']
     def rws(pg): return [[k[0],k[1],k[2],k[3],v,fmt(ch[k]),fmt(un[k])] for k,v in pg]
     if items:
-        tb(sl,5250000,1250000,6550000,330000,f'{sum(g.values())} houses not matched in {len({k[0] for k in g})} UCs',15,True,RED)
-        add_table(sl,hdrs,rws(items[:10]),[1300000,1050000,1050000,650000,800000,800000,900000],top=1600000,rowh=380000,sz=11,left=5250000)
-    else: tb(sl,5250000,1300000,6550000,400000,'All 0/0 and locked houses matched.',16,True,GREEN)
+        tb(sl,5100000,1250000,6700000,330000,f'{sum(g.values())} houses not matched in {len({k[0] for k in g})} UCs',15,True,RED)
+        add_table(sl,hdrs,rws(items[:10]),[1200000,1050000,1150000,700000,850000,800000,950000],top=1600000,rowh=380000,sz=11,left=5100000)
+    else: tb(sl,5100000,1300000,6700000,400000,'All 0/0 and locked houses matched.',16,True,GREEN)
     out.append(sl)
     rest=items[10:]
     pgs_=[rest[i:i+15] for i in range(0,len(rest),15)]
