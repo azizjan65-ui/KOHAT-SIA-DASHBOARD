@@ -132,3 +132,10 @@ def mt_rows(rows,rnd,kind):
             for k,key in (('cc_carrier','NEOC approved'),('cc_lid','Lid and seal'),('cc_water','No water')):
                 if a: out.append(dict(r=rnd,s=kind,d=d,t=t,y=y,i=k,n=sum(1 for x in a if key in x['cold_chain']),m=len(a)))
     return out
+def icmf_rows(rows,ucd,rnd):
+    g=collections.defaultdict(list);out=[]
+    for x in rows: g[(x['district_name'],x['tehsil_name'],x['uc_name'],int(n(x['g1_dayofwork'])),x['col_surveyor_name'].strip(),x['designation_title'],x['g1_aic_name'].strip(),x['g1_team_no'])].append(x)
+    for (d,t,u,y,mn,dg,an,tn),v in sorted(g.items()):
+        ff=sum(n(x['notv_fm']) for x in v)
+        if ff>0: out.append(dict(r=rnd,d=d,t=t,u=ucd(d,u),y=y,mn=mn,dg=dg,an=an,tn=int(n(tn)),ff=ff))
+    return out

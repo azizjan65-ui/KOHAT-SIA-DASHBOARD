@@ -15,7 +15,7 @@ ucd=lambda d,u:UCD.get((d,norm(u)),u.title())
 def put(k,rows):
     D[k]=[x for x in D[k] if x.get('r')!=RN]+rows; print(k,len(rows))
 tm1=[x for x in tm if x['g1_day']=='1' or True]
-put('icm',icm_rows(icm,RN));put('icmc',icmc_rows(icm,RN));put('icmn',icmn_rows(icm,ucd,RN))
+put('icm',icm_rows(icm,RN));put('icmc',icmc_rows(icm,RN));put('icmn',icmn_rows(icm,ucd,RN));D.setdefault('icmf',[]);put('icmf',icmf_rows(icm,ucd,RN))
 put('cup',cup_rows(cu,RN));put('icz',icz_rows(cu,RN));put('iczu',iczu_rows(cu,ucd,RN))
 put('icai',icai_rows(aic,ucd,RN));put('icti',icti_rows(tm,ucd,RN))
 ac=[x for x in D['aicc'] if x['r']==RN]
