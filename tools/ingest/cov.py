@@ -6,6 +6,23 @@ def _n(x):
     try: return float(x)
     except: return 0.0
 _norm=lambda s:re.sub(r'[^A-Z0-9]','',(s or '').upper())
+
+def _cu():
+    """catch-up day coverage of NID Dec (Export_tbl_catchup): {UC key: (covered NA, covered refusals)}, used only when Day-4 is selected"""
+    import ermbuild as _e
+    out={}
+    if '4' not in _e.DSET: return out
+    try:
+        rows=[x for x in csv.DictReader(open(RDIR+'Export_tbl_catchup NID Dec 2026.csv',encoding='utf-8-sig')) if x.get('District') and x.get('UC')]
+    except Exception: return out
+    last={}
+    for x in rows:
+        k=(x['District']+'|'+_norm(x['UC']),x['Cday'])
+        if k not in last or x['TimeStamp']>=last[k]['TimeStamp']: last[k]=x
+    for (k,_),x in last.items():
+        a=out.setdefault(k,[0.,0.]); a[0]+=_n(x['CCovNA059']); a[1]+=_n(x['CCovRef059'])
+    return out
+
 def load_cov(DATA):
     out={}
     for rnd,f in (('SNID Sep 2026','SNID Sep 2026'),('SNID Nov 2026','SNID Nov 2026'),('NID Dec 2026','NID Dec 2026')):
@@ -19,6 +36,9 @@ def load_cov(DATA):
             if not u['tg']: continue
             a=A.setdefault(k,dict(u=u,days=0,hh=0.,covna=0.,covref=0.,recna=0.,recref=0.))
             a['days']+=1;a['hh']+=_n(x['HH059']);a['covna']+=_n(x['CovNA059']);a['covref']+=_n(x['CovRef059']);a['recna']+=_n(x['RecNA059']);a['recref']+=_n(x['RecRef059'])
+        if rnd=='NID Dec 2026':
+            for k,(cn_,cf_) in _cu().items():
+                if k in A: A[k]['covna']+=cn_; A[k]['covref']+=cf_
         for k,a in A.items():
             u=a['u']; tgt=u['tg']/3*a['days']; sd=a['covna']+a['covref']; rec=a['recna']+a['recref']
             out.setdefault(rnd,{})[k]=dict(d=u['d'],t=u['t'],u=u['u'],cov=100*(a['hh']+sd)/tgt,sdm=(100*sd/rec if rec else None),recna=a['recna'],recref=a['recref'],covna=a['covna'],covref=a['covref'],tg=tgt,hh=a['hh'],sd=sd,rec=rec)
@@ -178,7 +198,10 @@ def dec_summary(d,DATA,rnd='NID Dec 2026'):
     prof={x['k']:x for x in DATA['prof'] if x['r']==rnd}
     rr=[x for x in csv.DictReader(open(f,encoding='utf-8-sig')) if (d=='ALL' or x['District']==d) and x['Cday'] in __import__('ermbuild').DSET and x['District']+'|'+_norm(x['UC']) in prof]
     if not rr: return None
-    g=lambda c:sum(_n(x[c]) for x in rr)
+    _c=_cu() if rnd=='NID Dec 2026' else {}
+    _ck={x['District']+'|'+_norm(x['UC']) for x in rr}
+    _x={'CovNA059':sum(v[0] for k,v in _c.items() if k in prof and (d=='ALL' or k.startswith(d+'|'))),'CovRef059':sum(v[1] for k,v in _c.items() if k in prof and (d=='ALL' or k.startswith(d+'|')))}
+    g=lambda c:sum(_n(x[c]) for x in rr)+_x.get(c,0)
     tg=sum(prof[x['District']+'|'+_norm(x['UC'])]['hh'] for x in rr)/3
     hh=g('HH059');sd=g('CovNA059')+g('CovRef059');rec=g('RecNA059')+g('RecRef059')
     sna=g('RecNA059')-g('CovNA059');sref=g('RecRef059')-g('CovRef059')

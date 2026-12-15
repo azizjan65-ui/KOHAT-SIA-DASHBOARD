@@ -37,7 +37,12 @@ def _d3_msg(sl,dist=None,four=False):
         key=lambda x:(x['District'],x.get('UC') or x.get('UCName') or x.get('ucname') or '')
         t=len({key(x) for x in rows if x['Cday']=='1'}); r=len({key(x) for x in rows if x['Cday']=='3'})
         c4=len({key(x) for x in rows if x['Cday']=='4'}) if four else 1
-        if four and c4==0: return 'Catch-up day (Day-4) coverage pending: coverage figures cover Day-1 to 3'+('' if r>=t else ' (Day-3: %d of %d UCs)'%(r,t))+'; ICM includes the catch-up day'
+        if four:
+            try:
+                cu={(x['District'].upper(),x['UC'].upper()) for x in csv.DictReader(open('/mnt/user-data/uploads/Kohat Div Dashboard/Campaign Coverages/Export_tbl_catchup NID Dec 2026.csv',encoding='utf-8-sig')) if x.get('District') in ds and x.get('UC')}
+            except Exception: cu=set()
+            cn_=len(cu)
+            if cn_<t: return 'Catch-up day coverage partial: %d of %d UCs reported so far (missed children covered during catch-up included)'%(cn_,t)
         if r==0: return 'Day-3 coverage data pending: coverage figures cover Day-1+2 (ICM includes Day-3)'
         if r<t: return 'Day-3 coverage partial: %d of %d UCs reported so far (ICM includes full Day-3)'%(r,t)
         return None
