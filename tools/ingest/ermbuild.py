@@ -972,7 +972,7 @@ def assemble(d):
             if sh.has_text_frame and sh.name=='TextBox 8' and sh.text_frame.text.strip().isdigit(): set_tf(sh.text_frame,str(k))
     bump(prs)
     relabel(prs)
-    import credit; credit.apply(prs,DAY=='123',_d3_pending(),dist=d)
+    import credit; credit.apply(prs,DAY in('123','1234'),_d3_pending(),dist=d,four=(DAY=='1234'))
     apply_cmp(prs)
     if d=='ALL':
         def _fx(tf):

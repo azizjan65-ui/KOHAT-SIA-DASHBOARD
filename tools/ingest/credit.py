@@ -5,12 +5,14 @@ from lxml import etree
 from pptx.enum.text import PP_ALIGN
 A='http://schemas.openxmlformats.org/drawingml/2006/main'
 LOCKS=('noGrp','noSelect','noRot','noChangeAspect','noMove','noResize','noEditPoints','noAdjustHandles','noChangeArrowheads','noChangeShapeType','noTextEdit')
-def _relabel3(prs):
+def _relabel3(prs,four=False):
     import re
     def fx(tf):
         for p in tf.paragraphs:
             for r in p.runs:
                 t=r.text
+                if four and re.search(r'Day-1\+2\+3\+4|DAY-1\+2\+3\+4',t):
+                    t=t.replace('Day-1+2+3+4','4 Days Cumulative').replace('DAY-1+2+3+4','4 DAYS CUMULATIVE')
                 if re.search(r'Day-1\+2\+3|DAY-1\+2\+3|Days 1-3',t):
                     t=t.replace('Day-1+2+3','3 Days Cumulative').replace('DAY-1+2+3','3 DAYS CUMULATIVE')
                 t=re.sub(r'(3 Days Cumulative)\s*\(cumulative\)',r'\1',t); t=re.sub(r'(3 DAYS CUMULATIVE)\s*\(CUMULATIVE\)',r'\1',t)
@@ -23,7 +25,7 @@ def _relabel3(prs):
                 for row in sh.table.rows:
                     for c in row.cells: fx(c.text_frame)
     for sl in prs.slides: walk(sl.shapes)
-def _d3_msg(sl,dist=None):
+def _d3_msg(sl,dist=None,four=False):
     try:
         import csv
         txt=' '.join(sh.text_frame.text for sh in sl.shapes if sh.has_text_frame).upper()
@@ -34,13 +36,15 @@ def _d3_msg(sl,dist=None):
         rows=[x for x in csv.DictReader(open('/mnt/user-data/uploads/Kohat Div Dashboard/Campaign Coverages/Export_tbl_controlroom NID Dec 2026.csv',encoding='utf-8-sig')) if x['District'] in ds]
         key=lambda x:(x['District'],x.get('UC') or x.get('UCName') or x.get('ucname') or '')
         t=len({key(x) for x in rows if x['Cday']=='1'}); r=len({key(x) for x in rows if x['Cday']=='3'})
+        c4=len({key(x) for x in rows if x['Cday']=='4'}) if four else 1
+        if four and c4==0: return 'Catch-up day (Day-4) coverage pending: coverage figures cover Day-1 to 3'+('' if r>=t else ' (Day-3: %d of %d UCs)'%(r,t))+'; ICM includes the catch-up day'
         if r==0: return 'Day-3 coverage data pending: coverage figures cover Day-1+2 (ICM includes Day-3)'
         if r<t: return 'Day-3 coverage partial: %d of %d UCs reported so far (ICM includes full Day-3)'%(r,t)
         return None
     except Exception: return None
-def apply(prs, three=False, pending=False, dist=None):
+def apply(prs, three=False, pending=False, dist=None, four=False):
     sl=prs.slides[0]
-    if three: _relabel3(prs)
+    if three: _relabel3(prs,four)
     SUF='  |  Day-3 data pending: figures cover Day-1+2 only'
     for sh in sl.shapes:
         if sh.has_text_frame:
@@ -49,10 +53,10 @@ def apply(prs, three=False, pending=False, dist=None):
                     if SUF in r.text: r.text=r.text.replace(SUF,'')
     if three:
         for sh in sl.shapes:
-            if sh.has_text_frame and sh.text_frame.text.strip().upper() in ('DAY-1+2+3','3 DAYS CUMULATIVE'):
-                r=sh.text_frame.paragraphs[0].runs[0]; r.text='3 DAYS CUMULATIVE'; r.font.size=Pt(50)
+            if sh.has_text_frame and sh.text_frame.text.strip().upper() in ('DAY-1+2+3','3 DAYS CUMULATIVE','DAY-1+2+3+4','4 DAYS CUMULATIVE','4 DAYS CUMULATIVE'):
+                r=sh.text_frame.paragraphs[0].runs[0]; r.text='4 DAYS CUMULATIVE' if four else '3 DAYS CUMULATIVE'; r.font.size=Pt(50)
                 sh.top=Emu(2150000); sh.height=Emu(1000000)
-        msg=_d3_msg(sl,dist)
+        msg=_d3_msg(sl,dist,four)
         if msg and not any(sh.name=='Pending note' for sh in sl.shapes):
             nb=sl.shapes.add_textbox(Emu(731520),Emu(3250000),Emu(6700000),Emu(330000)); nb.name='Pending note'
             r=nb.text_frame.paragraphs[0].add_run(); r.text=msg; r.font.size=Pt(14); r.font.bold=True; r.font.name='Calibri'; r.font.color.rgb=RGBColor(0xF5,0xB7,0x4A)

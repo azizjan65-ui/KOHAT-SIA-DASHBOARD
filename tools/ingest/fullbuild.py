@@ -114,7 +114,7 @@ def full(d):
     bump(prs)
     prs.part.rename_slide_parts([sid.rId for sid in prs.slides._sldIdLst])
     relabel(prs)
-    import credit; credit.apply(prs,DAY=='123',__import__('ermbuild')._d3_pending(),dist=d)
+    import credit; credit.apply(prs,DAY in('123','1234'),__import__('ermbuild')._d3_pending(),dist=d,four=(DAY=='1234'))
     apply_cmp(prs)
     return prs
 if __name__=='__main__':
