@@ -935,21 +935,25 @@ def catchup_slides(prs,hdr,d,dn):
         out.append(s2)
     return out
 def ffm_slides(prs,hdr,d,dn):
-    di=D(dec_icm,d); N=icm_stats(D(nov_icm,d)); out=[]
-    g=collections.Counter(); cl=collections.defaultdict(set)
-    for x in di:
-        f=n(x['notv_fm'])
-        if f>0:
-            k=(ucname(d,x['uc_name']),x['col_surveyor_name'].strip(),x['designation_title'],x['g1_aic_name'].strip(),x['g1_team_no'].strip()); g[k]+=f; cl[k].add(x['unique_id'])
-    items=sorted(g.items(),key=lambda a:(-a[1],a[0][0]))
-    tot=sum(g.values()); nuc=len({k[0] for k in g})
+    N=icm_stats(D(nov_icm,d)); out=[]
+    sep_icm=[x for x in load('/tmp/icx/ICM SNID Sep 2026/*.csv') if x['g1_dayofwork'] in DSET]
+    camps=[('NID Dec',dec_icm)]+([('SNID Nov',nov_icm)] if 'nov' in CSEL else [])+([('SNID Sep',sep_icm)] if 'sep' in CSEL else [])
+    items=[];tots=[]
+    for cn_,rows_ in camps:
+        g=collections.Counter()
+        for x in D(rows_,d):
+            f=n(x['notv_fm'])
+            if f>0: g[(ucname(d,x['uc_name']),x['col_surveyor_name'].strip(),x['designation_title'],x['g1_aic_name'].strip(),x['g1_team_no'].strip())]+=f
+        it=sorted(g.items(),key=lambda a:(-a[1],a[0][0]))
+        items+=[(cn_,k,v) for k,v in it]; tots.append((cn_,sum(g.values()),len({k[0] for k in g})))
+    summ='  ·  '.join(f'{c}: {int(round(t))} FFM in {u} UCs' for c,t,u in tots)
     pgs_=[items[i:i+14] for i in range(0,len(items),14)] or [[]]
     for pi,pg in enumerate(pgs_,1):
-        s=new_slide(prs,hdr,'Fake finger marking (FFM) by UC'+(f' ({pi}/{len(pgs_)})' if len(pgs_)>1 else '')+' · Day-1',f'{CAMP} · children found finger-marked but not vaccinated'+(f' (SNID Nov: {fmt(N["ffm"])})' if 'nov' in CSEL else '')+f'','PART 2 · ICM',dn)
+        s=new_slide(prs,hdr,'Fake finger marking (FFM) by UC'+(f' ({pi}/{len(pgs_)})' if len(pgs_)>1 else '')+' · '+DAYTXT,f'{CAMP} and previous campaigns · children found finger-marked but not vaccinated · same days','PART 2 · ICM',dn)
         if pg:
-            if pi==1: tb(s,457200,1100000,11000000,300000,f'{int(round(tot))} FFM children in {nuc} UCs',14,True,RED)
-            add_table(s,['UC','Monitor','Designation','AIC','Team','FFM children'],[[k[0],k[1],k[2],k[3],k[4],int(round(v))] for k,v in pg],[2300000,2400000,1900000,1900000,1000000,1200000],top=1450000,rowh=300000,sz=11)
-        else: tb(s,457200,1300000,11000000,400000,'No FFM reported on Day-1.',18,True,GREEN)
+            if pi==1: tb(s,457200,1100000,11300000,300000,summ,14,True,RED if any(t for _,t,_ in tots) else GREEN)
+            add_table(s,['Campaign','UC','Monitor','Designation','AIC','Team','FFM children'],[[c,k[0],k[1],k[2],k[3],k[4],int(round(v))] for c,k,v in pg],[1250000,2100000,2100000,1750000,1750000,800000,1150000],top=1450000,rowh=300000,sz=11)
+        else: tb(s,457200,1300000,11000000,400000,'No FFM reported in '+', '.join(c for c,_ in camps)+'.',18,True,GREEN)
         out.append(s)
     return out
 def div_slides(prs,hdr,dn):
