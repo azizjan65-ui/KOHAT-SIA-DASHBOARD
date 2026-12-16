@@ -694,7 +694,7 @@ def build(d):
     import cov as _c; DSUM=_c.dec_summary(d,DATA)
     SSEP=_c.dec_summary(d,DATA,'SNID Sep 2026') if DAY!='1' else None; SNOV=_c.dec_summary(d,DATA,'SNID Nov 2026') if DAY!='1' else None
     f0=lambda x:f'{x:,.0f}'
-    DMAP=lambda S:{'Daily Target (HH)':f0(S['tg']),'Coverage (HH)':f0(S['hh']),'Same day coverage – missed children':f0(S['sd']),'Total coverage (HH)':f0(S['tot']),'% Total HH coverage':f"{S['pct']:.1f}%",'MMP covered':f0(S['mmp']),'Guests covered':f0(S['guests']),'Vaccinated at school':f0(S['school']),'Vaccinated in streets':f0(S['streets']),'Vaccinated at transit points':f0(S['transit']),'Vaccinated at fixed centres':f0(S['fixed']),'Recorded NA':f0(S['recna']),'Recorded refusals':f0(S['recref']),'Total recorded missed':f0(S['rec']),'Covered NA':f0(S['covna']),'Covered refusals':f0(S['covref']),'Total covered missed':f0(S['sd']),'% Same-day missed coverage':f"{S['sdpct']:.1f}%",'Still NA':f0(S['sna']),'Still refusals':f0(S['sref']),'Total still missed':f0(S['still']),'% Still missed against recorded':f"{S['stillrec']:.1f}%",'% Still missed against HH target':f"{S['stilltg']:.2f}%",'Zero dose children':f0(S['zero'])}
+    DMAP=lambda S:{'Daily Target (HH)':f0(S['tg']),'Coverage (HH)':f0(S['hh']),'Same day coverage – missed children':f0(S['sd']),'Total coverage (HH)':f0(S['tot']),'% Total HH coverage':f"{S['pct']:.1f}%",'MMP covered':f0(S['mmp']),'Guests covered':f0(S['guests']),'Vaccinated at school':f0(S['school']),'Vaccinated in streets':f0(S['streets']),'Vaccinated at transit points':f0(S['transit']),'Vaccinated at fixed centres':f0(S['fixed']),'Recorded NA':f0(S['recna']),'Recorded refusals':f0(S['recref']),'Total recorded missed':f0(S['rec']),'Covered NA':f0(S['covna']),'Covered refusals':f0(S['covref']),'Total covered missed':f0(S['sd']),'% Same-day missed coverage':f"{S['sdpct']:.1f}%",'Still NA':f0(S['sna']),'Still refusals':f0(S['sref']),'Total still missed':f0(S['still']),'% Still missed against recorded':f"{S['stillrec']:.1f}%",'% Still missed against HH target':f"{S['stilltg']:.2f}%",'Zero dose children':f0(S['zero']),'AFP cases reported':f0(S['afp'])}
     for idx in (2,3):
         for sh in sl[idx].shapes:
             if sh.has_table:
@@ -722,6 +722,29 @@ def build(d):
                             try: val=float(tx)
                             except: continue
                             okc=rule(val); cell_set(r.cells[cc],r.cells[cc].text,fill='D5F0DD' if okc else 'F8D7D3',color=GREEN if okc else RED,bold=True)
+        if idx==3 and DAY=='1234': redesign34(sl,d,DATA,f0)
+        if idx==3 and DAY=='123':
+            import copy as _cp2
+            _t=[sh for sh in sl[idx].shapes if sh.has_table][0].table
+            _rows=list(_t.rows); _zi=[i for i,r_ in enumerate(_rows) if r_.cells[1].text.strip()=='Zero dose children']
+            if _zi:
+                _zr=_rows[_zi[0]]._tr; _last=_rows[-1]._tr
+                _oc=_zr.tc_lst[0]
+                def _lo(rn):
+                    U=[u for u in DATA['uc'] if u['r']==rn and (d=='ALL' or u['d']==d)]
+                    return [sum((u.get('lor') or 0) for u in U),sum((u.get('loc') or 0) for u in U),sum((u.get('lo') or 0) for u in U)]
+                _vals=[_lo('SNID Sep 2026'),_lo('SNID Nov 2026'),_lo('NID Dec 2026')]
+                _prev=_last
+                for _k,_lab in enumerate(['Leftover areas: children recorded','Leftover areas: children covered','Still leftover (not yet covered)']):
+                    _nr=_cp2.deepcopy(_zr); _c0=_nr.tc_lst[0]
+                    if _c0.get('rowSpan'): del _c0.attrib['rowSpan']
+                    _c0.set('vMerge','1')
+                    _prev.addnext(_nr); _prev=_nr
+                    from pptx.table import _Row
+                    _row=_Row(_nr,_t)
+                    cell_set(_row.cells[0],''); cell_set(_row.cells[1],_lab,bold=(_k==2))
+                    for _j in range(3): cell_set(_row.cells[2+_j],f0(_vals[_j][_k]),bold=(_k==2))
+                _oc.set('rowSpan','5')
         msg=(f'NID Dec Day-1 (control room, before catch-up): {DSUM["n"]} of {DSUM["ntot"]} UCs of this district have reported so far; figures cover those UCs only.' if DSUM else 'NID Dec Day-1 coverage: no UC of this district has reported to the control room yet. Column left blank.')
         tsh=[sh for sh in sl[idx].shapes if sh.has_table][0]; nrr=len(tsh.table.rows)
         rh_=min(int(tsh.table.rows[0].height),int((5400000-tsh.top)/nrr))
@@ -741,6 +764,103 @@ def build(d):
     nt=len(uc_tables.__code__.co_varnames)  # unused
     return prs,sl,new,aic_sl,team_sl,sl0
 
+def redesign34(sl,d,DATA,f0):
+    """4 Days Cumulative: slide 3/4 layout with leftover shown separately (leftover is folded into the cumulative totals)"""
+    import copy as _cp
+    from pptx.table import _Row
+    t3=[sh for sh in sl[2].shapes if sh.has_table][0].table; t4=[sh for sh in sl[3].shapes if sh.has_table][0].table
+    def rowmap(t): return {r.cells[1].text.strip():r for r in t.rows}
+    R3=rowmap(t3); R4=rowmap(t4)
+    def num(c):
+        try: return int(c.text.replace(',','').strip())
+        except Exception: return None
+    def lo(rn):
+        U=[u for u in DATA['uc'] if u['r']==rn and (d=='ALL' or u['d']==d)]
+        return [sum((u.get('lor') or 0) for u in U),sum((u.get('loc') or 0) for u in U),sum((u.get('lo') or 0) for u in U)]
+    V=[lo('SNID Sep 2026'),lo('SNID Nov 2026'),lo('NID Dec 2026')]
+    def clone_after(src,anchor,label,vals,bold=None):
+        n=_cp.deepcopy(src._tr); anchor._tr.addnext(n); r=_Row(n,t4 if src in list(t4.rows) else t3)
+        cell_set(r.cells[1],label,bold=bold)
+        for j in range(3): cell_set(r.cells[2+j],f0(vals[j]) if vals[j] is not None else '',bold=bold)
+        return r
+    def sub(row,col_vals):
+        for j in range(3):
+            c=row.cells[2+j]; n=num(c)
+            if n is not None and col_vals[j] is not None: cell_set(c,f0(n-col_vals[j]))
+    # slide 4
+    rn,rf,rt=R4['Recorded NA'],R4['Recorded refusals'],R4['Total recorded missed']
+    cn,cf,ct=R4['Covered NA'],R4['Covered refusals'],R4['Total covered missed']
+    sn,sf,st=R4['Still NA'],R4['Still refusals'],R4['Total still missed']
+    sub(rn,[v[0] for v in V]); sub(cn,[v[1] for v in V]); sub(sn,[v[2] for v in V])
+    stot=[num(st.cells[2+j]) for j in range(3)]
+    sd=R4['% Same-day missed coverage']
+    clone_after(rf,rf,'Recorded Left over',[v[0] for v in V])
+    clone_after(cf,cf,'Leftover Covered',[v[1] for v in V])
+    clone_after(sf,sf,'Still Leftover',[v[2] for v in V])
+    inc=clone_after(st,st,'Still Missed Including Leftover',stot,bold=True)
+    cell_set(st.cells[1],'Still missed without leftover',bold=True)
+    for j in range(3):
+        if stot[j] is not None: cell_set(st.cells[2+j],f0(stot[j]-V[j][2]),bold=True)
+    # move same-day %, zero dose, AFP to slide 3
+    zd,afp=R4['Zero dose children'],R4['AFP cases reported']
+    pt=R3['% Total HH coverage']
+    n=_cp.deepcopy(sd._tr); pt._tr.addnext(n); r=_Row(n,t3); cell_set(r.cells[1],'Same Day Missed Children Coverage %',bold=True)
+    for j,rn_ in enumerate(('SNID Sep 2026','SNID Nov 2026','NID Dec 2026')):
+        U=[u for u in DATA['uc'] if u['r']==rn_ and (d=='ALL' or u['d']==d) and u.get('sdc') is not None and u.get('rm') is not None]
+        rm_=sum(u['rm'] for u in U); sd_=sum(u['sdc'] for u in U)
+        if rm_:
+            v_=100*sd_/rm_; ok_=v_>=40
+            cell_set(r.cells[2+j],f'{v_:.1f}%',fill='D5F0DD' if ok_ else 'F8D7D3',color=GREEN if ok_ else RED,bold=True)
+        else: cell_set(r.cells[2+j],'',bold=True)
+    last3=list(t3.rows)[-1]
+    z=_cp.deepcopy(zd._tr); last3._tr.addnext(z); zr=_Row(z,t3)
+    c0=z.tc_lst[0]
+    if c0.get('rowSpan'): del c0.attrib['rowSpan']
+    c0.set('vMerge','1'); cell_set(zr.cells[0],'')
+    a=_cp.deepcopy(afp._tr); z.addnext(a)
+    for tr in (sd._tr,zd._tr,afp._tr): tr.getparent().remove(tr)
+    # group label spans
+    def span(t,label,n_):
+        for r_ in t.rows:
+            if r_.cells[0].text.strip()==label and r_._tr.tc_lst[0].get('rowSpan'): r_._tr.tc_lst[0].set('rowSpan',str(n_))
+    span(t4,'Recorded missed',4); span(t4,'Covered missed',4); span(t4,'Still missed',7)
+    span(t3,'HH Coverage',6); span(t3,'Other Coverages',8)
+
+def fit_leftover(prs):
+    """Slide with leftover rows: keep table compact and the footnote below it."""
+    for s_ in prs.slides:
+        for sh in s_.shapes:
+            if getattr(sh,'has_table',False) and sh.has_table and any(c.text.startswith(('Leftover areas','Still Missed Including','Same Day Missed Children Coverage')) for r in sh.table.rows for c in r.cells):
+                t=sh.table; nr=len(t.rows); rh=int((5200000-sh.top)/nr)
+                for r in t.rows:
+                    r.height=Emu(rh)
+                    for c in r.cells:
+                        c.margin_top=Emu(15000); c.margin_bottom=Emu(15000)
+                        for p in c.text_frame.paragraphs:
+                            for rn in p.runs: rn.font.size=Pt(12 if any(c.text.startswith('Same Day Missed Children Coverage') for r_ in t.rows for c in r_.cells) else 11)
+                y=sh.top+nr*rh+60000
+                for x in s_.shapes:
+                    if x.has_text_frame and x is not sh and x.top>=sh.top+nr*rh-400000 and x.top<6300000 and x.text_frame.text.strip().startswith(('Daily still','MMP coverage','Same-day')):
+                        x.top=Emu(y); x.text_frame.paragraphs[0].runs[0].font.size=Pt(10) if x.text_frame.paragraphs[0].runs else None
+                        y+=0
+                        if DAY=='1234' and any(c.text.startswith('Still Missed Including') for r_ in t.rows for c in r_.cells):
+                            import copy as _cpf
+                            p0=x.text_frame.paragraphs[0]; np_=_cpf.deepcopy(p0._p); x.text_frame._txBody.append(np_)
+                            from pptx.text.text import _Paragraph
+                            q=_Paragraph(np_,p0._parent)
+                            for r_ in q.runs[1:]: r_._r.getparent().remove(r_._r)
+                            q.runs[0].text='Final cumulative: covered missed includes catch-up, after-catch-up and leftover-area coverage; recorded missed includes leftover-area children (Dec after-catch-up not yet uploaded).'
+                        if DAY=='1234' and any(c.text.startswith('Same Day Missed Children Coverage') for r_ in t.rows for c in r_.cells) and 'MMP' in x.text_frame.text:
+                            import copy as _cpf
+                            p0=x.text_frame.paragraphs[0]; np_=_cpf.deepcopy(p0._p); x.text_frame._txBody.append(np_)
+                            from pptx.text.text import _Paragraph
+                            q=_Paragraph(np_,p0._parent)
+                            for r_ in q.runs[1:]: r_._r.getparent().remove(r_._r)
+                            q.runs[0].text='Same Day Missed Children Coverage % = missed children covered the same day (control room, before catch-up) ÷ recorded missed children; same method as the dashboard.'
+                            if False: pass
+                        for sh2 in s_.shapes:
+                            if sh2.has_text_frame and sh2 is not x and sh2.text_frame.text.strip().startswith(('NID Dec 4','NID Dec 3')) and sh2.top<6300000: sh2.top=Emu(y+420000)
+
 def bump(prs):
     """Raise small fonts: table text to 11-14pt by row count, notes to 12pt, chart text to 12pt. Never lowers a size."""
     for s_ in prs.slides:
@@ -750,6 +870,7 @@ def bump(prs):
                 t=sh.table; nr=len(t.rows); nc=len(t.columns)
                 tgt=14 if nr<=9 else 13 if nr<=13 else 12
                 if nc>10: tgt=min(tgt,11)
+                if nc>10 and nr>=18: tgt=10
                 avail=6250000-top; rh=int(tgt*1.75*12700)
                 while tgt>11 and nr*rh>avail: tgt-=1; rh=int(tgt*1.75*12700)
                 for r in t.rows:
@@ -970,7 +1091,7 @@ def assemble(d):
     for k,s_ in enumerate(prs.slides,1):
         for sh in s_.shapes:
             if sh.has_text_frame and sh.name=='TextBox 8' and sh.text_frame.text.strip().isdigit(): set_tf(sh.text_frame,str(k))
-    bump(prs)
+    bump(prs); fit_leftover(prs)
     relabel(prs)
     import credit; credit.apply(prs,DAY in('123','1234'),_d3_pending(),dist=d,four=(DAY=='1234'))
     apply_cmp(prs)

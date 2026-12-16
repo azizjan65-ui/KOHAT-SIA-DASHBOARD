@@ -2,7 +2,7 @@ import collections
 import ermbuild as E
 import cov as _cov
 import charts as C_
-from pptx.util import Emu
+from pptx.util import Emu,Pt
 from pptx.enum.text import PP_ALIGN
 DISTS=E.DISTS; GN=[d.title() for d in DISTS]+['Division']; GK=DISTS+[None]
 CAMPS=[c for c in [('SNID Sep 2026','Sep'),('SNID Nov 2026','Nov'),('NID Dec 2026','Dec')] if c[1]=='Dec' or c[1].lower() in E.CSEL]
@@ -59,6 +59,13 @@ def gtable(prs,hdr,title,sub,part,dn,rows,rulefn=None,rowh=330000,sz=9,hascat=Fa
     for ri,r in enumerate(t2.rows):
         for j,c in enumerate(r.cells):
             c.margin_left=c.margin_right=Emu(18000)
+            if not c.text.strip() and not c.is_spanned:
+                _p=c.text_frame.paragraphs[0]
+                if not _p.runs: _r=_p.add_run(); _r.text=' '
+                for _r in _p.runs:
+                    _r.font.size=Pt(4)
+                    if not _r.text: _r.text=' '
+            if rowh<300000: c.margin_top=c.margin_bottom=Emu(8000)
             if j>=base:
                 for p in c.text_frame.paragraphs: p.alignment=PP_ALIGN.CENTER
                 if mp(j)[1]==NC and ri==0: c.fill.solid(); c.fill.fore_color.rgb=_R.from_string('FFFFFF')
@@ -72,6 +79,11 @@ def gtable(prs,hdr,title,sub,part,dn,rows,rulefn=None,rowh=330000,sz=9,hascat=Fa
     return sl
 def cov_rows(keys_labels,kind_map):
     S=[[ _cov.dec_summary(dd or 'ALL',E.DATA,rnd) for rnd,_ in CAMPS] for dd in GK]
+    for g,dd in enumerate(GK):
+        for c,(rnd,_) in enumerate(CAMPS):
+            if S[g][c]:
+                U=[u for u in E.DATA['uc'] if u['r']==rnd and (not dd or dd=='ALL' or u['d']==dd)]
+                S[g][c]['lor']=sum((u.get('lor') or 0) for u in U); S[g][c]['loc']=sum((u.get('loc') or 0) for u in U); S[g][c]['lo']=sum((u.get('lo') or 0) for u in U)
     out=[]
     for cat,lab,key,kind in keys_labels:
         out.append((cat,lab,kind,[[ (S[g][c][key] if S[g][c] else None) for c in range(NC)] for g in range(5)]))
@@ -84,9 +96,9 @@ def part1_tables(prs,hdr,dn):
     E.tb(s3,230000,5900000,11700000,300000,'MMP coverage is not included in total coverage. Green = 95% benchmark met, red = not met. NID Dec: control room data before catch-up.',10)
     A='Recorded missed'; B='Covered missed'; Cc='Still missed'
     r4=cov_rows([(A,'Recorded NA','recna','n'),(A,'Recorded refusals','recref','n'),(A,'Total recorded missed','rec','n'),(B,'Covered NA','covna','n'),(B,'Covered refusals','covref','n'),(B,'Total covered missed','sd','n'),
-        (B,'% same-day missed coverage','sdpct','p'),(Cc,'Still NA','sna','n'),(Cc,'Still refusals','sref','n'),(Cc,'Total still missed','still','n'),(Cc,'% still missed against recorded','stillrec','p'),(Cc,'% still missed against HH target','stilltg','p'),('Other','Zero dose children','zero','n')],None)
-    s4=gtable(prs,hdr,'Summary of missed children by district · Day-1','Comparison with last 2 campaigns · same days · district-wise','PART 1 · COVERAGES',dn,r4,lambda l,v:(OKF if v>=40 else BADF) if l.startswith('% same-day') else None,rowh=300000,hascat=True)
-    E.tb(s4,230000,6000000,11700000,300000,'Same-day missed coverage benchmark: 40% or more (green). Still missed = recorded minus covered the same day, before catch-up.',10)
+        (B,'% same-day missed coverage','sdpct','p'),(Cc,'Still NA','sna','n'),(Cc,'Still refusals','sref','n'),(Cc,'Total still missed','still','n'),(Cc,'% still missed vs recorded','stillrec','p'),(Cc,'% still missed vs HH target','stilltg','p'),('Other','Zero dose children','zero','n'),('Other','AFP cases reported','afp','n')]+([('Other','Leftover recorded','lor','n'),('Other','Leftover covered','loc','n'),('Other','Still leftover','lo','n')] if E.DAY in ('123','1234') else []),None)
+    s4=gtable(prs,hdr,'Summary of missed children by district · Day-1','Comparison with last 2 campaigns · same days · district-wise','PART 1 · COVERAGES',dn,r4,lambda l,v:(OKF if v>=40 else BADF) if l.startswith('% same-day') else None,rowh=(300000 if len(r4)<=15 else 232000 if len(r4)<=16 else 212000),sz=(9 if len(r4)<=15 else 8 if len(r4)<=16 else 6),hascat=True)
+    E.tb(s4,230000,(6000000 if len(r4)<=15 else 6330000 if len(r4)<=16 else 5950000),11700000,300000,'Same-day missed coverage benchmark: 40% or more (green). Still missed = recorded minus covered the same day, before catch-up.'+(' Final cumulative: covered includes catch-up, after-catch-up and leftover-area coverage; recorded includes leftover-area children.' if E.DAY=='1234' else ''),10)
     return [s3,s4]
 def dec_cov():
     return _cov.load_cov(E.DATA)['NID Dec 2026']

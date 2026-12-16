@@ -7,13 +7,13 @@ def _n(x):
     except: return 0.0
 _norm=lambda s:re.sub(r'[^A-Z0-9]','',(s or '').upper())
 
-def _cu():
+def _cu(rnd='NID Dec 2026'):
     """catch-up day coverage of NID Dec (Export_tbl_catchup): {UC key: (covered NA, covered refusals)}, used only when Day-4 is selected"""
     import ermbuild as _e
     out={}
     if '4' not in _e.DSET: return out
     try:
-        rows=[x for x in csv.DictReader(open(RDIR+'Export_tbl_catchup NID Dec 2026.csv',encoding='utf-8-sig')) if x.get('District') and x.get('UC')]
+        rows=[x for x in csv.DictReader(open(RDIR+f'Export_tbl_catchup {rnd}.csv',encoding='utf-8-sig')) if x.get('District') and x.get('UC')]
     except Exception: return out
     last={}
     for x in rows:
@@ -22,6 +22,25 @@ def _cu():
     for (k,_),x in last.items():
         a=out.setdefault(k,[0.,0.]); a[0]+=_n(x['CCovNA059']); a[1]+=_n(x['CCovRef059'])
     return out
+def _ac(rnd):
+    """after-catch-up coverage {UC key: [covered NA, covered refusals]} (Export_tbl_aftercatchup), used only when Day-4 is selected"""
+    import ermbuild as _e
+    out={}
+    if '4' not in _e.DSET: return out
+    try: rows=[x for x in csv.DictReader(open(RDIR+f'Export_tbl_aftercatchup {rnd}.csv',encoding='utf-8-sig')) if x.get('District') and x.get('UC')]
+    except Exception: return out
+    last={}
+    for x in rows:
+        k=(x['District']+'|'+_norm(x['UC']),x.get('cday') or x.get('Cday'))
+        if k not in last or x['TimeStamp']>=last[k]['TimeStamp']: last[k]=x
+    for (k,_),x in last.items():
+        a=out.setdefault(k,[0.,0.]); a[0]+=_n(x['ACCovNA059']); a[1]+=_n(x['ACCovRef059'])
+    return out
+def _lo(DATA,rnd):
+    """leftover-area children {UC key: (recorded, covered)}, used only when Day-4 is selected"""
+    import ermbuild as _e
+    if '4' not in _e.DSET: return {}
+    return {u['k']:(u.get('lor') or 0,u.get('loc') or 0) for u in DATA['uc'] if u['r']==rnd and (u.get('lor') or 0)}
 
 def load_cov(DATA):
     out={}
@@ -36,12 +55,17 @@ def load_cov(DATA):
             if not u['tg']: continue
             a=A.setdefault(k,dict(u=u,days=0,hh=0.,covna=0.,covref=0.,recna=0.,recref=0.))
             a['days']+=1;a['hh']+=_n(x['HH059']);a['covna']+=_n(x['CovNA059']);a['covref']+=_n(x['CovRef059']);a['recna']+=_n(x['RecNA059']);a['recref']+=_n(x['RecRef059'])
-        if rnd=='NID Dec 2026':
-            for k,(cn_,cf_) in _cu().items():
+        for a_ in A.values(): a_['sd0']=a_['covna']+a_['covref']; a_['rec0']=a_['recna']+a_['recref']
+        if True:
+            for k,(cn_,cf_) in _cu(rnd).items():
                 if k in A: A[k]['covna']+=cn_; A[k]['covref']+=cf_
+            for k,(cn_,cf_) in _ac(rnd).items():
+                if k in A: A[k]['covna']+=cn_; A[k]['covref']+=cf_
+            for k,(lr_,lc_) in _lo(DATA,rnd).items():
+                if k in A: A[k]['recna']+=lr_; A[k]['covna']+=lc_
         for k,a in A.items():
             u=a['u']; tgt=u['tg']/3*a['days']; sd=a['covna']+a['covref']; rec=a['recna']+a['recref']
-            out.setdefault(rnd,{})[k]=dict(d=u['d'],t=u['t'],u=u['u'],cov=100*(a['hh']+sd)/tgt,sdm=(100*sd/rec if rec else None),recna=a['recna'],recref=a['recref'],covna=a['covna'],covref=a['covref'],tg=tgt,hh=a['hh'],sd=sd,rec=rec)
+            out.setdefault(rnd,{})[k]=dict(d=u['d'],t=u['t'],u=u['u'],cov=100*(a['hh']+sd)/tgt,sdm=(100*a['sd0']/a['rec0'] if a['rec0'] else None),recna=a['recna'],recref=a['recref'],covna=a['covna'],covref=a['covref'],tg=tgt,hh=a['hh'],sd=sd,rec=rec)
     return out
 def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
     import math
@@ -69,7 +93,7 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
             if sh.has_table:
                 for r in list(sh.table.rows)[1:]:
                     rows[r.cells[1].text.strip()]=[num(r.cells[j].text) for j in (2,3,4)]
-    rec=rows.get('Total recorded missed',[None]*3); cvd=rows.get('Total covered missed',[None]*3); stl=rows.get('Total still missed',[None]*3)
+    rec=rows.get('Total recorded missed',[None]*3); cvd=rows.get('Total covered missed',[None]*3); stl=rows.get('Still Missed Including Leftover') or rows.get('Total still missed',[None]*3)
     sl=new_slide(prs,tmpl,'What happened to the missed children · Day-1','Recorded missed children: covered the same day vs still missed · SNID Sep, SNID Nov and NID Dec','PART 1 · COVERAGES',d,0)
     camps=['SNID Sep','SNID Nov','NID Dec' if nrep or True else 'NID Dec']
     _E=__import__('ermbuild'); inc=['sep' in _E.CSEL,'nov' in _E.CSEL,True]
@@ -193,18 +217,25 @@ def part1(d,prs,tmpl,E,DATA,slide4=None,cov=[None]):
     slides.append(sl)
     return slides
 
+def _afp(DATA,rnd,d):
+    # AFP cases reported (dashboard DATA.afp) for the selected days: Day 1-3, and with Day 4 also later days, catch-up and after catch-up
+    E=__import__('ermbuild'); ix=[int(x)-1 for x in E.DSET if x in '123']+([3,4,5] if '4' in E.DSET else [])
+    return sum(sum(x['a'][j] for j in ix) for x in DATA.get('afp',[]) if x['r']==rnd and (d=='ALL' or x['d']==d))
 def dec_summary(d,DATA,rnd='NID Dec 2026'):
     f=RDIR+f'Export_tbl_controlroom {rnd}.csv'
     prof={x['k']:x for x in DATA['prof'] if x['r']==rnd}
     rr=[x for x in csv.DictReader(open(f,encoding='utf-8-sig')) if (d=='ALL' or x['District']==d) and x['Cday'] in __import__('ermbuild').DSET and x['District']+'|'+_norm(x['UC']) in prof]
     if not rr: return None
-    _c=_cu() if rnd=='NID Dec 2026' else {}
+    _c=_cu(rnd)
     _ck={x['District']+'|'+_norm(x['UC']) for x in rr}
-    _x={'CovNA059':sum(v[0] for k,v in _c.items() if k in prof and (d=='ALL' or k.startswith(d+'|'))),'CovRef059':sum(v[1] for k,v in _c.items() if k in prof and (d=='ALL' or k.startswith(d+'|')))}
+    _a=_ac(rnd); _l=_lo(DATA,rnd); _in=lambda k:k in prof and (d=='ALL' or k.startswith(d+'|'))
+    _x={'CovNA059':sum(v[0] for k,v in _c.items() if _in(k))+sum(v[0] for k,v in _a.items() if _in(k))+sum(v[1] for k,v in _l.items() if _in(k)),
+        'CovRef059':sum(v[1] for k,v in _c.items() if _in(k))+sum(v[1] for k,v in _a.items() if _in(k)),
+        'RecNA059':sum(v[0] for k,v in _l.items() if _in(k))}
     g=lambda c:sum(_n(x[c]) for x in rr)+_x.get(c,0)
     tg=sum(prof[x['District']+'|'+_norm(x['UC'])]['hh'] for x in rr)/3
     hh=g('HH059');sd=g('CovNA059')+g('CovRef059');rec=g('RecNA059')+g('RecRef059')
     sna=g('RecNA059')-g('CovNA059');sref=g('RecRef059')-g('CovRef059')
     ntot=sum(1 for k in prof if DALL(k,d))
     return dict(n=len({x['UC'] for x in rr}),ntot=ntot,tg=tg,hh=hh,sd=sd,tot=hh+sd,pct=100*(hh+sd)/tg,mmp=g('CovMob'),guests=g('Guests'),school=g('VaccinatedSchool'),streets=g('OutofH059'),transit=g('Transit059'),fixed=g('FixSite059'),
-       recna=g('RecNA059'),recref=g('RecRef059'),rec=rec,covna=g('CovNA059'),covref=g('CovRef059'),sdpct=100*sd/rec if rec else 0,sna=sna,sref=sref,still=sna+sref,stillrec=100*(sna+sref)/rec if rec else 0,stilltg=100*(sna+sref)/tg,zero=g('ZeroRt'))
+       recna=g('RecNA059'),recref=g('RecRef059'),rec=rec,covna=g('CovNA059'),covref=g('CovRef059'),sdpct=100*sd/rec if rec else 0,sna=sna,sref=sref,still=sna+sref,stillrec=100*(sna+sref)/rec if rec else 0,stilltg=100*(sna+sref)/tg,zero=g('ZeroRt'),afp=_afp(DATA,rnd,d))
