@@ -1,5 +1,5 @@
 """Add catch-up coverage (Export_tbl_catchup) to the current round's DATA.uc rows: cm covered missed (same-day + catch-up), stna/stref/sm still missed.
-usage: catchup_update.py "NID Dec 2026" <Export_tbl_catchup csv> [index.html]   -- run AFTER cov_update.py (which sets cm=cn+cf)."""
+usage: catchup_update.py "NID Dec 2026" <Export_tbl_catchup csv> [index.html]   -- run AFTER cov_update.py and leftover_update.py (cov_update sets cm=cn+cf and cv=HH+cn+cf; this adds catch-up and leftover covered into cv)."""
 import sys,csv,json,re,collections,os
 rnd,src=sys.argv[1],sys.argv[2]; idx=sys.argv[3] if len(sys.argv)>3 else os.path.join(os.path.dirname(__file__),'..','..','index.html')
 norm=lambda s:re.sub(r'[^A-Z0-9]','',(s or '').upper()); f=lambda x:float(x or 0)
@@ -16,6 +16,7 @@ for u in D['uc']:
     if u['r']!=rnd or u['k'] not in g or u.get('rn') is None: continue
     a,b=g[u['k']]
     u['cm']=u['cn']+u['cf']+a; u['cm']+=b
+    u['cv']=(u['cv'] or 0)+a+b+(u.get('loc') or 0)   # total coverage = control room + catch-up + leftover covered (cov_update sets cv fresh each run)
     u['stna']=u['rn']-u['cn']-a; u['stref']=u['rr']-u['cf']-b; u['sm']=u['stna']+u['stref']; n+=1
 open(idx,'w',encoding='utf8').write(raw[:i]+json.dumps(D,separators=(',',':'),ensure_ascii=False)+raw[i+e:])
 print('UCs updated',n,'catch-up covered',sum(v[0]+v[1] for v in g.values()))
