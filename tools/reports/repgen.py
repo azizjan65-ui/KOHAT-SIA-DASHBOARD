@@ -20,7 +20,7 @@ ORDER = ['NID Apr 2026', 'SNID May 2026', 'SNID Sep 2026', 'SNID Nov 2026', CUR]
 DIST = ['HANGU', 'KARAK', 'KOHAT', 'KURRAM', 'ORAKZAI']
 nm = lambda x: ''.join(c for c in x.lower() if c.isalnum())
 T = lambda x: (x or '').title()
-TEAL = RGBColor(0x0F, 0x5E, 0x54); GREY = RGBColor(0x55, 0x60, 0x5E)
+PUR = '4B1F63'; MID = '8E4FB3'; TEAL = RGBColor(0x4B, 0x1F, 0x63); MIDC = RGBColor(0x8E, 0x4F, 0xB3); GREY = RGBColor(0x5F, 0x6B, 0x7A)
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/repout'; os.makedirs(OUT, exist_ok=True)
 
 def f0(v): return '–' if v is None else f'{v:,.0f}'
@@ -81,14 +81,14 @@ def setcell(c, txt, bold=False, size=8.5, color=None, align=None):
 def table(doc, head, rows, widths=None, size=8.5, num_from=1, hl=None):
     t = doc.add_table(rows=1, cols=len(head)); t.style = 'Table Grid'; t.alignment = WD_TABLE_ALIGNMENT.CENTER; t.autofit = widths is None
     for j, h in enumerate(head):
-        setcell(t.rows[0].cells[j], h, True, size, RGBColor(255, 255, 255), 'c' if j >= num_from else None); shade(t.rows[0].cells[j], '0F5E54')
+        setcell(t.rows[0].cells[j], h, True, size, RGBColor(255, 255, 255), 'c' if j >= num_from else None); shade(t.rows[0].cells[j], PUR)
     for ri, row in enumerate(rows):
         cells = t.add_row().cells
         last = hl and ri == len(rows) - 1
         for j, v in enumerate(row):
             setcell(cells[j], v, bool(last), size, None, 'r' if j >= num_from else None)
-            if last: shade(cells[j], 'E6F0EE')
-            elif ri % 2: shade(cells[j], 'F6F9F8')
+            if last: shade(cells[j], 'F0E8F5')
+            elif ri % 2: shade(cells[j], 'F4F1F5')
     if widths:
         for row in t.rows:
             for j, w in enumerate(widths): row.cells[j].width = Cm(w)
@@ -96,7 +96,7 @@ def table(doc, head, rows, widths=None, size=8.5, num_from=1, hl=None):
     return t
 def H(doc, txt, lvl=1):
     h = doc.add_heading(txt, lvl)
-    for r in h.runs: r.font.color.rgb = TEAL; r.font.name = 'Calibri'
+    for r in h.runs: r.font.color.rgb = TEAL if lvl == 1 else MIDC; r.font.name = 'Calibri'
     return h
 def P(doc, txt, bold=False, italic=False, size=10, color=None, after=4):
     p = doc.add_paragraph(); r = p.add_run(txt); r.bold = bold; r.italic = italic; r.font.size = Pt(size)
@@ -125,17 +125,17 @@ def ucmap(area, valf, bands, title, path, labels=False):
             ax.add_patch(Polygon([(x * mb.K, y) for x, y in ring], closed=True, fc=col, ec='#4B5B58', lw=0.5, zorder=2))
     if labels and area != 'ALL': mb.label_uc(ax, None, area, 6.5)
     if xs: ax.set_xlim(min(xs) - .02, max(xs) + .02); ax.set_ylim(min(ys) - .02, max(ys) + .02)
-    ax.set_aspect('equal'); ax.axis('off'); ax.set_title(title, fontsize=10.5, color='#0F5E54', weight='bold')
+    ax.set_aspect('equal'); ax.axis('off'); ax.set_title(title, fontsize=10.5, color='#4B1F63', weight='bold')
     handles = [Patch(fc=c, ec='#4B5B58', label=l) for l, c in [(b[2], b[1]) for b in bands]] + [Patch(fc='#C9CFCE', ec='#4B5B58', label='No data')]
     ax.legend(handles=handles, loc='lower left', fontsize=7.5, frameon=True)
     fig_.savefig(path, dpi=130, bbox_inches='tight'); plt.close(fig_)
 def barchart(labels, vals, thr, title, path, fmt='{:.1f}%', ylab='%'):
-    fig_, ax = plt.subplots(figsize=(7, 3.0)); cols = ['#2E8B57' if (v is not None and v >= thr) else '#D9822B' for v in vals]
+    fig_, ax = plt.subplots(figsize=(7, 3.0)); cols = ['#1E8449' if (v is not None and v >= thr) else '#C0392B' for v in vals]
     ax.bar(labels, [v or 0 for v in vals], color=cols)
-    ax.axhline(thr, color='#B3261E', ls='--', lw=1); ax.text(len(labels) - .5, thr, f' benchmark {thr:g}', color='#B3261E', fontsize=7.5, va='bottom', ha='right')
+    ax.axhline(thr, color='#5F6B7A', ls='--', lw=1); ax.text(len(labels) - .5, thr, f' benchmark {thr:g}', color='#5F6B7A', fontsize=7.5, va='bottom', ha='right')
     for k, v in enumerate(vals):
         if v is not None: ax.text(k, v, fmt.format(v), ha='center', va='bottom', fontsize=7.5)
-    ax.set_title(title, fontsize=10, color='#0F5E54', weight='bold'); ax.tick_params(labelsize=8); ax.set_ylabel(ylab, fontsize=8)
+    ax.set_title(title, fontsize=10, color='#4B1F63', weight='bold'); ax.tick_params(labelsize=8); ax.set_ylabel(ylab, fontsize=8)
     ax.set_ylim(0, max([v or 0 for v in vals] + [thr]) * 1.15)
     for sp in ('top', 'right'): ax.spines[sp].set_visible(False)
     plt.xticks(rotation=20 if len(labels) > 5 else 0, ha='right' if len(labels) > 5 else 'center')
@@ -194,13 +194,14 @@ def build(area):
     fp = sec.footer.paragraphs[0]; fp.text = f'{aname} · Final Campaign Report · {CUR} · Kohat Division SIA Dashboard'; fp.runs[0].font.size = Pt(8); fp.runs[0].font.color.rgb = GREY
     P(doc, 'GOVERNMENT OF KHYBER PAKHTUNKHWA · POLIO ERADICATION PROGRAMME', True, size=9, color=GREY, after=10)
     t = doc.add_paragraph(); r = t.add_run(f'{aname} · {SHORT}'); r.bold = True; r.font.size = Pt(24); r.font.color.rgb = TEAL
-    P(doc, 'Final Campaign Report · pre-campaign, intra-campaign and post-campaign activities', size=12, color=GREY, after=2)
+    P(doc, 'Final Campaign Report · pre-campaign, intra-campaign and post-campaign activities', True, size=14, color=MIDC, after=2)
     P(doc, 'Prepared from the Kohat Division SIA Dashboard on 17 December 2026. Campaign days: 12–14 December 2026 (Days 1–3) and 15 December (catch-up day). Post-campaign LQAS and market survey results were not yet available at the time of writing.', italic=True, size=9, color=GREY, after=8)
 
     H(doc, '1. Executive summary')
     kp = doc.add_table(rows=2, cols=5); kp.style = 'Table Grid'; kp.alignment = WD_TABLE_ALIGNMENT.CENTER
     for j, (v, l) in enumerate([(f0(tg), 'Target'), (f0(cv), 'Children covered'), (pc(cov), 'Coverage %'), (pc(recall), 'ICM recall %'), (pc(sdp, 0), 'Same-day missed coverage %')]):
-        setcell(kp.rows[0].cells[j], v, True, 15, TEAL, 'c'); setcell(kp.rows[1].cells[j], l, False, 8, GREY, 'c'); shade(kp.rows[0].cells[j], 'E6F0EE')
+        col = [PUR, MID, '1E8449' if cov and cov >= .95 else 'E67E22', '1E8449' if recall and recall >= .90 else 'E67E22', '1E8449' if sdp and sdp >= .40 else 'E67E22'][j]
+        W = RGBColor(255, 255, 255); setcell(kp.rows[0].cells[j], v, True, 16, W, 'c'); setcell(kp.rows[1].cells[j], l, True, 8, W, 'c'); shade(kp.rows[0].cells[j], col); shade(kp.rows[1].cells[j], col)
     doc.add_paragraph()
     P(doc, f'In {aname}, {CUR} reached {f0(cv)} of the {f0(tg)} children targeted, a coverage of {pc(cov)} against the 95% benchmark. Coverage includes children covered during Days 1–3, the control room, catch-up and left-over coverage.')
     P(doc, f'Teams recorded {f0(rm)} missed children. Same-day missed coverage was {pc(sdp,1)} against a 40% benchmark; in all, {f0(cm)} were covered by the end of the campaign and {f0(sm)} remained missed after catch-up (final still missed).')
@@ -216,7 +217,9 @@ def build(area):
     H(doc, 'Key findings', 2)
     for ok, tx in kf: B(doc, ('✓ ' if ok else '✗ ') + tx)
     nm_ = sum(1 for k in kf if k[0])
-    P(doc, f'Leadership takeaway: {nm_} of {len(kf)} headline checks were met. ' + ('Reported reach and independent verification agree.' if recall and recall >= .9 else 'Reported reach is high, but independent monitoring shows that verified quality is not yet uniform; the gaps are specific and fixable.'), True, color=TEAL)
+    tk = doc.add_table(rows=1, cols=1); tk.style = 'Table Grid'; shade(tk.rows[0].cells[0], 'FDF0E1')
+    tk.rows[0].cells[0].text = ''; _p = tk.rows[0].cells[0].paragraphs[0]; _r = _p.add_run(f'Leadership takeaway: {nm_} of {len(kf)} headline checks were met. ' + ('Reported reach and independent verification agree.' if recall and recall >= .9 else 'Reported reach is high, but independent monitoring shows that verified quality is not yet uniform; the gaps are specific and fixable.')); _r.bold = True; _r.font.size = Pt(10); _r.font.color.rgb = TEAL
+    doc.add_paragraph()
 
     H(doc, '2. Campaign profile')
     rows = []
@@ -272,7 +275,7 @@ def build(area):
     p1 = f'{OUT}/c_{area}_cov.png'; barchart(cv_l, cv_v, 95, 'Coverage % against the 95% benchmark', p1); fig(doc, p1, 14)
     if below95: P(doc, 'UCs below 95%: ' + ', '.join(f"{T(r['u'])} ({pc(r['cov'])})" for r in sorted(below95, key=lambda r: r['cov'])) + '.')
     else: P(doc, 'All UCs reached the 95% coverage benchmark.')
-    bands = [(.90 - 1e-9, '#D1493F', 'Below 90%'), (.95 - 1e-9, '#F0A93A', '90 to 94.9%'), (None, '#3F9B6A', '95% or more')]
+    bands = [(.90 - 1e-9, '#D9644F', 'Below 90%'), (.95 - 1e-9, '#D4A84B', '90 to 94.9%'), (None, '#4DA27B', '95% or more')]
     p2 = f'{OUT}/m_{area}_cov.png'; ucmap(area, lambda r: r['cov'], bands, f'UC coverage · {SHORT}', p2, labels=(area != 'ALL')); fig(doc, p2, 11)
 
     H(doc, '4.2 Missed children and same-day catch-up', 2)
@@ -284,7 +287,7 @@ def build(area):
         rows.append((uname(u), f0(S(uu, 'rm')), f0(S(uu, 'sdc')), pc(dv(S(uu, 'sdc'), S(uu, 'rm')), 0), f0(S(uu, 'cm')), f0(S(uu, 'sm')), f0(S(uu, 'stref'))))
     rows.append((aname, f0(rm), f0(sdc), pc(sdp, 0), f0(cm), f0(sm), f0(S(uc, 'stref'))))
     table(doc, ['District' if area == 'ALL' else 'Tehsil', 'Recorded missed', 'Same-day covered', 'Same-day %', 'Covered by end', 'Still missed', 'Still refusals'], rows, hl=True)
-    bands2 = [(.30 - 1e-9, '#D1493F', 'Below 30%'), (.40 - 1e-9, '#F0A93A', '30 to 39.9%'), (None, '#3F9B6A', '40% or more')]
+    bands2 = [(.30 - 1e-9, '#D9644F', 'Below 30%'), (.40 - 1e-9, '#D4A84B', '30 to 39.9%'), (None, '#4DA27B', '40% or more')]
     p3 = f'{OUT}/m_{area}_sd.png'; ucmap(area, lambda r: r.get('sd') if r['rm'] else None, bands2, f'Same-day missed coverage · {SHORT}', p3, labels=(area != 'ALL')); fig(doc, p3, 11)
     if lowsd: P(doc, f'{len(lowsd)} UC(s) were below the 40% same-day benchmark: ' + ', '.join(f"{T(r['u'])} ({pc(r['sd'],0)})" for r in sorted(lowsd, key=lambda r: r['sd'])[:20]) + ('' if len(lowsd) <= 20 else ' and others') + '.')
     ref = sorted([r for r in uc if (r.get('stref') or 0) > 0], key=lambda r: -r['stref'])[:8]
@@ -306,7 +309,7 @@ def build(area):
     table(doc, ['District' if area == 'ALL' else 'Tehsil', 'Children seen', 'ICM recall %', 'Finger-mark seen %', 'NTs', 'TVBMCs'], rows, hl=True)
     P(doc, 'NTs: children in houses the team did not visit. TVBMCs: Team Visited But Missed the Child.', italic=True, size=8.5, color=GREY)
     p4 = f'{OUT}/c_{area}_icm.png'; barchart(rl, rv, 90, 'ICM recall % against the 90% benchmark', p4); fig(doc, p4, 14)
-    bands3 = [(.85 - 1e-9, '#D1493F', 'Below 85%'), (.90 - 1e-9, '#F0A93A', '85 to 89.9%'), (None, '#3F9B6A', '90% or more')]
+    bands3 = [(.85 - 1e-9, '#D9644F', 'Below 85%'), (.90 - 1e-9, '#D4A84B', '85 to 89.9%'), (None, '#4DA27B', '90% or more')]
     p5 = f'{OUT}/m_{area}_icm.png'; ucmap(area, lambda r: r.get('rc'), bands3, f'ICM recall · {SHORT}', p5, labels=(area != 'ALL')); fig(doc, p5, 11)
     if rc90: P(doc, f'{len(rc90)} of {len([r for r in uc if r.get("rc") is not None])} monitored UCs were below 90% recall: ' + ', '.join(f"{T(r['u'])} ({pc(r['rc'],0)})" for r in sorted(rc90, key=lambda r: r['rc'])[:25]) + ('' if len(rc90) <= 25 else ' and others') + '.')
     ntu = sorted([r for r in uc if (r.get('nt') or 0) > 0], key=lambda r: -r['nt']); tvu = sorted([r for r in uc if (r.get('tv') or 0) > 0], key=lambda r: -r['tv'])
@@ -357,9 +360,9 @@ def build(area):
     table(doc, ['Risk level', 'UCs', 'Share'], [(k, rkc.get(k, 0), pc(dv(rkc.get(k, 0), sum(rkc.values())), 0)) for k in ('High', 'Medium', 'Low')], num_from=1)
     hi = [r for r in uc if rk[r['k']] == 'High']
     if hi: P(doc, 'High-risk UCs: ' + ', '.join(f"{T(r['u'])}" for r in hi) + '.', True)
-    rbands = {'High': '#D1493F', 'Medium': '#F0A93A', 'Low': '#3F9B6A'}
+    rbands = {'High': '#D9644F', 'Medium': '#D4A84B', 'Low': '#4DA27B'}
     p6 = f'{OUT}/m_{area}_risk.png'
-    ucmap(area, lambda r: {'High': 0, 'Medium': 1, 'Low': 2}.get(rk.get(r['k'])), [(0, '#D1493F', 'High risk'), (1, '#F0A93A', 'Medium risk'), (2, '#3F9B6A', 'Low risk')], f'UC risk assessment · {SHORT}', p6, labels=(area != 'ALL')); fig(doc, p6, 11)
+    ucmap(area, lambda r: {'High': 0, 'Medium': 1, 'Low': 2}.get(rk.get(r['k'])), [(0, '#D9644F', 'High risk'), (1, '#D4A84B', 'Medium risk'), (2, '#4DA27B', 'Low risk')], f'UC risk assessment · {SHORT}', p6, labels=(area != 'ALL')); fig(doc, p6, 11)
 
     H(doc, '7. Performance snapshots')
     H(doc, '7.1 Trend across campaigns', 2)
@@ -372,7 +375,7 @@ def build(area):
     for u in units:
         uu = [r for r in uc if ukey(r) == u]; q = icms[u]; c = dv(S(uu, 'cv'), S(uu, 'tg')); sd_ = dv(S(uu, 'sdc'), S(uu, 'rm')); rcu = dv(S(q, 'vac'), S(q, 'seen'))
         b95 = [r for r in uu if r['cov'] is not None and r['cov'] < .95]
-        P(doc, uname(u), True, color=TEAL, after=1)
+        P(doc, uname(u), True, color=MIDC, after=1)
         B(doc, f'Coverage {pc(c)} ({"at or above" if c and c>=.95 else "below"} the 95% benchmark); {len(b95)} of {len(uu)} UCs were below 95%.')
         B(doc, f'{pc(sd_,0)} of recorded missed children were covered on the same day (benchmark 40%).')
         B(doc, f'{f0(S(uu,"sm"))} children remained missed after catch-up.')
@@ -394,7 +397,7 @@ def build(area):
         if S(q, 'tv'): act.append('Check tally and finger-marking accuracy.')
         rows.append((uname(u), ev, ' '.join(act) or 'Sustain performance and supportive supervision.'))
     table(doc, ['District' if area == 'ALL' else 'Tehsil', 'Evidence from this campaign', 'Management response'], rows, widths=[3, 7.5, 6.5], num_from=9, size=8.5)
-    P(doc, 'Cross-cutting findings', True, color=TEAL, after=2)
+    P(doc, 'Cross-cutting findings', True, color=MIDC, after=2)
     if rd_bad: B(doc, 'Readiness gaps: ' + '; '.join(f'{l} {v:.0f}%' for g, l, b, v in rd_bad) + '.')
     wk = sorted([(tr_(k, 'team'), tl.get(k, k)) for k in tl if mtr[('team', k)][1] and tr_(k, 'team') is not None and tr_(k, 'team') < .90 and k not in ('tvita',)])
     if wk: B(doc, 'Team indicators below 90%: ' + ', '.join(f'{l} {pc(v,0)}' for v, l in wk) + '.')
@@ -419,7 +422,7 @@ def build(area):
     ql = len(kf) - nm_
     kp = doc.add_table(rows=2, cols=4); kp.style = 'Table Grid'; kp.alignment = WD_TABLE_ALIGNMENT.CENTER
     for j, (v, l) in enumerate([(pc(cov), 'Reach'), (str(ql), 'Quality gaps'), (str(len(acts)), 'Actions'), ('Verify and close' if ql else 'Sustain', 'Direction')]):
-        setcell(kp.rows[0].cells[j], v, True, 14, TEAL, 'c'); setcell(kp.rows[1].cells[j], l, False, 8, GREY, 'c'); shade(kp.rows[0].cells[j], 'E6F0EE')
+        W = RGBColor(255, 255, 255); col = [PUR, 'E67E22', MID, '1E8449'][j]; setcell(kp.rows[0].cells[j], v, True, 14, W, 'c'); setcell(kp.rows[1].cells[j], l, True, 8, W, 'c'); shade(kp.rows[0].cells[j], col); shade(kp.rows[1].cells[j], col)
     doc.add_paragraph()
     P(doc, 'Final message for leadership: converting reported reach into consistently verified, operationally sound quality is the objective for the next round.', True)
     H(doc, 'Annex: Monitoring-to-action framework', 2)
