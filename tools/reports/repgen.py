@@ -20,7 +20,7 @@ ORDER = ['NID Apr 2026', 'SNID May 2026', 'SNID Sep 2026', 'SNID Nov 2026', CUR]
 DIST = ['HANGU', 'KARAK', 'KOHAT', 'KURRAM', 'ORAKZAI']
 nm = lambda x: ''.join(c for c in x.lower() if c.isalnum())
 T = lambda x: (x or '').title()
-PUR = '4B1F63'; MID = '8E4FB3'; TEAL = RGBColor(0x4B, 0x1F, 0x63); MIDC = RGBColor(0x8E, 0x4F, 0xB3); GREY = RGBColor(0x5F, 0x6B, 0x7A)
+PUR = '2B2D6E'; MID = '5560C8'; TEAL = RGBColor(0x2B, 0x2D, 0x6E); MIDC = RGBColor(0x55, 0x60, 0xC8); GREY = RGBColor(0x5F, 0x6B, 0x7A)
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/repout'; os.makedirs(OUT, exist_ok=True)
 
 def f0(v): return '–' if v is None else f'{v:,.0f}'
@@ -87,8 +87,8 @@ def table(doc, head, rows, widths=None, size=8.5, num_from=1, hl=None):
         last = hl and ri == len(rows) - 1
         for j, v in enumerate(row):
             setcell(cells[j], v, bool(last), size, None, 'r' if j >= num_from else None)
-            if last: shade(cells[j], 'F0E8F5')
-            elif ri % 2: shade(cells[j], 'F4F1F5')
+            if last: shade(cells[j], 'E8EAF6')
+            elif ri % 2: shade(cells[j], 'F2F2F6')
     if widths:
         for row in t.rows:
             for j, w in enumerate(widths): row.cells[j].width = Cm(w)
@@ -125,7 +125,7 @@ def ucmap(area, valf, bands, title, path, labels=False):
             ax.add_patch(Polygon([(x * mb.K, y) for x, y in ring], closed=True, fc=col, ec='#4B5B58', lw=0.5, zorder=2))
     if labels and area != 'ALL': mb.label_uc(ax, None, area, 6.5)
     if xs: ax.set_xlim(min(xs) - .02, max(xs) + .02); ax.set_ylim(min(ys) - .02, max(ys) + .02)
-    ax.set_aspect('equal'); ax.axis('off'); ax.set_title(title, fontsize=10.5, color='#4B1F63', weight='bold')
+    ax.set_aspect('equal'); ax.axis('off'); ax.set_title(title, fontsize=10.5, color='#2B2D6E', weight='bold')
     handles = [Patch(fc=c, ec='#4B5B58', label=l) for l, c in [(b[2], b[1]) for b in bands]] + [Patch(fc='#C9CFCE', ec='#4B5B58', label='No data')]
     ax.legend(handles=handles, loc='lower left', fontsize=7.5, frameon=True)
     fig_.savefig(path, dpi=130, bbox_inches='tight'); plt.close(fig_)
@@ -135,7 +135,7 @@ def barchart(labels, vals, thr, title, path, fmt='{:.1f}%', ylab='%'):
     ax.axhline(thr, color='#5F6B7A', ls='--', lw=1); ax.text(len(labels) - .5, thr, f' benchmark {thr:g}', color='#5F6B7A', fontsize=7.5, va='bottom', ha='right')
     for k, v in enumerate(vals):
         if v is not None: ax.text(k, v, fmt.format(v), ha='center', va='bottom', fontsize=7.5)
-    ax.set_title(title, fontsize=10, color='#4B1F63', weight='bold'); ax.tick_params(labelsize=8); ax.set_ylabel(ylab, fontsize=8)
+    ax.set_title(title, fontsize=10, color='#2B2D6E', weight='bold'); ax.tick_params(labelsize=8); ax.set_ylabel(ylab, fontsize=8)
     ax.set_ylim(0, max([v or 0 for v in vals] + [thr]) * 1.15)
     for sp in ('top', 'right'): ax.spines[sp].set_visible(False)
     plt.xticks(rotation=20 if len(labels) > 5 else 0, ha='right' if len(labels) > 5 else 'center')
