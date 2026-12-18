@@ -49,7 +49,7 @@ def build(DIST):
     text(sl, 1.2, 2.0, 10.8, 1.8, ['District Readiness', f'Meeting: {CS}'], 50, True, 'white', spacing=0)
     text(sl, 1.2, 4.0, 10, 0.5, f'Deputy Commissioner Office, {NAME}', 22, False, 'gold')
     text(sl, 1.2, 4.75, 10.5, 0.4, '  ·  '.join(TN), 16, False, 'white')
-    text(sl, 1.2, 5.25, 10.5, 0.4, f'Briefing prepared {TODAY}  ·  {CS} begins 12 December 2026', 13, False, 'A9D8CF', italic=True)
+    text(sl, 1.2, 5.25, 10.5, 0.4, f'Briefing prepared {TODAY}  ·  {CS}, 12 to 15 December 2026', 13, False, 'A9D8CF', italic=True)
     rect(sl, 0, H - 0.22, W, 0.22, C['gold']); dk.n = 1
     # ================================================================ agenda
     sl = dk.slide(); header(dk, sl, 'Agenda', f'Seven items for the {NAME} District Readiness Meeting')
@@ -228,7 +228,7 @@ def build(DIST):
     # ================================================================ 5 surveillance
     tb = d['sv']['sv-sc'][0]['t']; bm = [None, None, 3, 1.6, 1, 80, 80, 90, 10, 3]
     pnum = lambda s: float(str(s).replace('%', '').replace(',', ''))
-    sl = dk.slide(); header(dk, sl, f'AFP surveillance in {NAME}, 2026', 'Year to date, rates annualised to a full year', 5, source='Source: EDCS line list, data as of 26 Nov 2026. Rates per 100,000 children under 15. Green meets the benchmark, red does not.')
+    sl = dk.slide(); header(dk, sl, f'AFP surveillance in {NAME}, 2026', 'Year to date, rates annualised to a full year', 5, source='Source: EDCS line list, data as of 11 Dec 2026. Rates per 100,000 children under 15. Green meets the benchmark, red does not.')
     hdr = ['', 'AFP cases', 'NPAFP cases', 'NPAFP rate', 'True AFP rate', 'GBS rate', 'Stool adequacy', 'Notified ≤7 days', 'Investigated ≤48 h', 'NPEV %', 'Sabin-like %', 'Specimens']
     rws = []
     bench = [('Benchmark', {'bold': True, 'color': 'teal', 'fill': C['mint']}), ('', {'fill': C['mint']}), ('', {'fill': C['mint']})] + [(t, {'fill': C['mint'], 'color': 'teal', 'bold': True}) for t in ['3 or more', '1.6 or more', '1 or more', '80% or more', '80% or more', '90% or more', '10% or more', '3% or more']] + [('', {'fill': C['mint']})]
@@ -255,7 +255,7 @@ def build(DIST):
     # ---- ES
     es = d['sv']['sv-es'][1]['t'][1:]; mt = d['sv']['sv-es'][2]['t']; site_dist = {r[0]: r[1] for r in es}
     mydist = [s for s, dd in site_dist.items() if dd.upper() == DIST]
-    sl = dk.slide(); header(dk, sl, f'Environmental surveillance in {NAME}', 'Sewage sampling site and monthly results, 2024 to 2026', 6, source='Source: National ES results file (data to 4 Dec 2026, last result 11 Nov). WPV1 and cVDPV in red; Sabin-like (SL) and NPEV in green and teal; NVI = no virus isolated; n/c = not collected; blank = month not yet reported.')
+    sl = dk.slide(); header(dk, sl, f'Environmental surveillance in {NAME}', 'Sewage sampling site and monthly results, 2024 to 2026', 6, source='Source: National ES results file (file of 16 Dec 2026, last result 16 Nov). WPV1 and cVDPV in red; Sabin-like (SL) and NPEV in green and teal; NVI = no virus isolated; n/c = not collected; blank = month not yet reported.')
     if not mydist:
         callout(sl, 0.5, 1.4, 12.35, 1.1, [[(f'{NAME} has no environmental surveillance site. The four Division sites are in ' + ', '.join(sorted({v for v in site_dist.values()})) + '.', {'size': 13})]], 'No ES site', 'gold')
         ih = 4.0; iw = ih * 1392 / 738

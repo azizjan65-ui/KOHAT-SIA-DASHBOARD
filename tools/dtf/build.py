@@ -26,7 +26,7 @@ text(sl, 1.2, 1.55, 9, 0.4, 'POLIO ERADICATION PROGRAMME  ·  KOHAT DIVISION', 1
 text(sl, 1.2, 2.0, 10.5, 1.8, ['Divisional Task', 'Force Meeting'], 54, True, 'white', spacing=0)
 text(sl, 1.2, 4.0, 10, 0.5, 'Commissioner Office, Kohat', 22, False, 'gold')
 text(sl, 1.2, 4.75, 10.5, 0.4, 'Hangu  ·  Karak  ·  Kohat  ·  Kurram  ·  Orakzai', 16, False, 'white')
-text(sl, 1.2, 5.25, 10.5, 0.4, f'Briefing prepared {TODAY}  ·  {CS} begins 12 December 2026', 13, False, 'A9D8CF', italic=True)
+text(sl, 1.2, 5.25, 10.5, 0.4, f'Briefing prepared {TODAY}  ·  {CS}, 12 to 15 December 2026', 13, False, 'A9D8CF', italic=True)
 rect(sl, 0, H - 0.22, W, 0.22, C['gold'])
 dk.n = 1
 
@@ -309,7 +309,7 @@ callout(sl, 8.0, 4.65, 4.85, 1.85, [[(f'{S2}: {pc(1-mf(t2))} of {nf(t2["chk"])} 
 
 # ------------------------------------------------------------------ 12 surveillance
 tb = d['sv']['sv-sc'][0]['t']; trend = d['sv']['sv-sc'][1]['t']
-sl = dk.slide(); header(dk, sl, 'AFP surveillance: main indicators by district, 2026', 'Year to date, rates annualised to a full year', 5, source=f'Source: EDCS line list, {d["surv"].get("asof","")[:0]}{G["asof"][:0]}data as of 26 Nov 2026. Rates per 100,000 children under 15. Green meets the benchmark, red does not.')
+sl = dk.slide(); header(dk, sl, 'AFP surveillance: main indicators by district, 2026', 'Year to date, rates annualised to a full year', 5, source=f'Source: EDCS line list, {d["surv"].get("asof","")[:0]}{G["asof"][:0]}data as of 11 Dec 2026. Rates per 100,000 children under 15. Green meets the benchmark, red does not.')
 bm = [None, None, 3, 1.6, 1, 80, 80, 90, 10, 3]
 def pnum(s): return float(s.replace('%', '').replace(',', ''))
 hdr = ['District', 'AFP cases', 'NPAFP cases', 'NPAFP rate', 'True AFP rate', 'GBS rate', 'Stool adequacy', 'Notified ≤7 days', 'Investigated ≤48 h', 'NPEV %', 'Sabin-like %', 'Specimens']
@@ -341,7 +341,7 @@ callout(sl, 7.0, 4.7, 5.85, 1.9, [[(f'Division NPAFP rate {dv[3]} and stool adeq
 
 # ------------------------------------------------------------------ 13 ES map
 es = d['sv']['sv-es'][1]['t'][1:]
-sl = dk.slide(); header(dk, sl, 'Environmental surveillance: sites and catchments', 'Four sewage collection sites and their catchment union councils', 6, source=f'Source: National ES results file (data to 4 Dec 2026, last result 11 Nov); site list reviewed June 2026. Red catchment UCs are the drainage areas of each site.')
+sl = dk.slide(); header(dk, sl, 'Environmental surveillance: sites and catchments', 'Four sewage collection sites and their catchment union councils', 6, source=f'Source: National ES results file (file of 16 Dec 2026, last result 16 Nov); site list reviewed June 2026. Red catchment UCs are the drainage areas of each site.')
 ih = 4.55; iw = ih * 1392 / 738
 sl.shapes.add_picture(os.path.join(HERE, 'maps', 'es_map.jpg'), Inches(0.5), Inches(1.28), Inches(iw), Inches(ih))
 x0 = 0.5 + iw + 0.2
