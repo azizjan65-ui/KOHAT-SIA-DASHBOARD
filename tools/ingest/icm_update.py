@@ -6,7 +6,7 @@ sys.path.insert(0,os.path.dirname(__file__))
 from icmtab import *
 import csv
 RN,fi,fc,ft,fa=sys.argv[1:6]
-rd=lambda f:list(csv.DictReader(open(f,encoding='utf-8-sig')))
+rd=lambda f:[x for x in csv.DictReader(open(f,encoding='utf-8-sig')) if (x.get('is_archive') or '0').strip() not in ('1','TRUE','True','true')]  # archived clusters/records are excluded from the analysis
 icm=[x for x in rd(fi)];cu=rd(fc);tm=rd(ft);aic=rd(fa)
 p='index.html';s=open(p,encoding='utf-8').read();i=s.find('const DATA=')+11;D,e=json.JSONDecoder().raw_decode(s[i:])
 norm=lambda t:re.sub(r'[^A-Z0-9]','',t.upper())
