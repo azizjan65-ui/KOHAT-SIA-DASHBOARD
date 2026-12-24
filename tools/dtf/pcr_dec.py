@@ -1,7 +1,6 @@
 """Post Campaign Review deck for NID Dec 2026 (Division and the 5 districts).
 Starts from decks/<AREA>_pcr_nov.pptx.txt: keeps the polio update / profile parts (1, 2) and the NID Dec readiness section (moved up as part 3),
-drops the SNID Nov pre/intra/post-campaign and HRA parts, and appends new part 4 (intra-campaign: coverages, ICM), part 5 (post-campaign: market survey,
-LQAS pending). Data: index.html DATA (UC coverage incl. catch-up, leftover and unrecorded coverage; ICM; market survey).
+drops the SNID Nov pre/intra/post-campaign and HRA parts, and appends new part 4 (intra-campaign: coverages, ICM), part 5 (post-campaign: LQAS, market survey). Data: index.html DATA (UC coverage incl. catch-up, leftover and unrecorded coverage; ICM; market survey).
 Usage (repo root): python3 tools/dtf/pcr_dec.py [ALL HANGU KARAK KOHAT KURRAM ORAKZAI]  -> decks/<AREA>_pcr_dec.pptx.txt"""
 import sys, os, io, re, json, copy, base64
 sys.path.insert(0, os.path.dirname(__file__))
@@ -190,7 +189,37 @@ def build(area):
     rows = [trow('Clusters', clc), trow('HH checked', hhc), trow('HH not matched', nmc, nf, lambda v: LOW if v else {}), trow('% not matched', [div(a, b) for a, b in zip(nmc, hhc)], lambda v: pc(v, 2)), trow('UCs with mismatch', ucm)]
     table(sl, 0.5, 1.3, 12.3, hdr(), rows, wd, row_h=0.6, head_h=0.55, size=13, head_size=11, zebra=True, align=['l'] + ['c'] * n)
     # ---------------------------------------------------------------- PART 5: post-campaign
-    divider(5, 'Post-campaign indicators', f'{where}: market survey for NID Dec 2026 (LQAS to follow)')
+    divider(5, 'Post-campaign indicators', f'{where}: LQAS and market survey for NID Dec 2026')
+    # ---- LQAS
+    lqa = lambda rr_: [x for x in DATA['uc'] if x['r'] == rr_ and x.get('lq') and (area == 'ALL' or x['d'] == area)]
+    def lqagg(rows):
+        n_ = len(rows); ps = sum(1 for x in rows if x['lq'] == 'Pass'); it = sum(1 for x in rows if x['lq'] == 'Intermediate'); fl = sum(1 for x in rows if x['lq'] == 'Fail')
+        return dict(n=n_, ps=ps, it=it, fl=fl, pp=div(ps, n_), lm=sm(rows, 'lm'), l=[sm(rows, f'l{k}') for k in range(1, 7)])
+    lqd = lqa(R)
+    if not lqd:
+        sl = new(f'LQAS, {camp}', f'{where}', 'Source: LQAS, one lot per sampled UC.')
+        callout(sl, 0.7, 1.5, 11.9, 1.6, [[(f'No LQAS lots were sampled in {where} in NID Dec 2026, so there is no LQAS result for this round.', {'size': 16})]], 'LQAS', 'gold', size=16)
+    else:
+        Lu = labs + [totlab]
+        la = [lqagg([x for x in lqd if (lambda y: s_({'d': y['d'], 't': y['t']}))(x)]) for s_ in SELS]
+        sl = new(f'LQAS result by {"district" if area == "ALL" else "tehsil"}, {camp}', f'{where} · one lot per sampled UC', 'Source: LQAS. Benchmark: every lot passes. Lots sampled only in the UCs selected for LQAS; units with no lot show a dash.')
+        rows = [[(c, {'bold': True} | ({'fill': 'E4EEEC'} if i == n - 1 else {})), nf(m['n']) if m['n'] else '–', nf(m['ps']) if m['n'] else '–', (nf(m['it']), LOW if m['it'] else {}) if m['n'] else '–', (nf(m['fl']), LOW if m['fl'] else {}) if m['n'] else '–',
+                 (pc(m['pp'], 0), tone(m['pp'], 1.0, 0.8)) if m['n'] else '–', nf(m['lm']) if m['n'] else '–'] for i, (c, m) in enumerate(zip(Lu, la))]
+        table(sl, 0.5, 1.3, 12.3, ['', 'Lots sampled', 'Pass', 'Intermediate', 'Fail', 'Passed %', 'Missed children found'], rows, [2.6, 1.5, 1.4, 1.6, 1.4, 1.6, 2.2], row_h=0.55, head_h=0.7, size=12.5, head_size=11, zebra=True, align=['l'] + ['c'] * 6)
+        sl = new('LQAS by campaign', f'{where} · lots sampled and result', 'Source: LQAS, all compared campaigns. Benchmark: every lot passes.')
+        rows = []
+        for rr_ in ['NID Apr 2026', 'SNID May 2026', 'SNID Sep 2026', 'SNID Nov 2026', R]:
+            m = lqagg(lqa(rr_)); hot = {'fill': 'E4EEEC'} if rr_ == R else {}
+            rows.append([(rr_.replace(' 2026', ''), {'bold': True} | hot), nf(m['n']) if m['n'] else '–', nf(m['ps']) if m['n'] else '–', nf(m['it']) if m['n'] else '–', nf(m['fl']) if m['n'] else '–', (pc(m['pp'], 0), tone(m['pp'], 1.0, 0.8)) if m['n'] else '–', nf(m['lm']) if m['n'] else '–'])
+        table(sl, 0.5, 1.3, 12.3, ['CAMPAIGN', 'Lots sampled', 'Pass', 'Intermediate', 'Fail', 'Passed %', 'Missed children found'], rows, [2.2, 1.6, 1.4, 1.7, 1.4, 1.6, 2.4], row_h=0.6, head_h=0.7, size=13, head_size=11, zebra=True, align=['l'] + ['c'] * 6)
+        uclist('UCs that did not pass LQAS', f'{where} · {camp}', lambda x: x.get('lq') and x['lq'] != 'Pass', [1.3, 1.6, 2.4, 1.4, 1.1, 1.0, 0.9, 1.0, 1.0],
+               ['District', 'Tehsil', 'UC', 'Result', 'Missed', 'Away', 'Refused', 'Team missed', 'Not visited'], lambda x: [x['d'].title(), x['t'].title(), x['u'], (x['lq'], LOW), nf(x['lm']), nf(x['l1']), nf(x['l2']), nf(x['l3']), nf(x['l4'])],
+               'Source: LQAS. Missed = children found without a finger mark in the sampled lot; reasons as recorded by the LQAS team.', lambda x: -(x['lm'] or 0))
+        RS_ = [('Child away', 0, '2F6DB5'), ('Refused', 1, '6B4FA3'), ('Team missed child', 2, 'E3A72F'), ('Team did not visit', 3, 'C0392B'), ('Newborn', 4, '8A9996'), ('Newly arrived or migrant', 5, '1F8A5B')]
+        sl = new(f'LQAS missed children by reason, {camp}', f'{where}', 'Source: LQAS. Children found missed in the sampled lots, by reason recorded.')
+        if sum(m['lm'] for m in la):
+            bar_chart(sl, 0.7, 1.3, 11.9, 5.0, Lu, [(nm_, [m['l'][k] for m in la]) for nm_, k, c_ in RS_], [c_ for _, _, c_ in RS_], kind='bar', stacked=True, fmt='0', lsize=12, font=12, gap=45)
+        else: callout(sl, 0.5, 1.4, 12.3, 1.2, 'No missed children were found in the LQAS lots.', 'Result', 'pass')
     ms = [x for x in DATA['ms'] if x['Campaign'] == R and (area == 'ALL' or x['District'] == area)]
     mu = (lambda s: (lambda x: s({'d': x['District'], 't': x['Tehsil']})))
     MS = [(lambda x, s=s: s({'d': x['District'], 't': x['Tehsil']})) for s in SELS]
@@ -213,8 +242,7 @@ def build(area):
         rows.append([(rr.replace(' 2026', ''), {'bold': True} | ({'fill': 'E4EEEC'} if rr == R else {})), nf(m['n']), nf(m['ck']), nf(m['mk']), (pc(m['mp'], 1), tone(m['mp'], .95, .9)), nf(m['mi']), nf(m['tn']), nf(m['tm']), nf(m['aw']), nf(m['rf']), nf(m['ot'])])
     table(sl, 0.5, 1.3, 12.3, ['CAMPAIGN', 'Sites', 'Checked', 'Finger-marked', 'Marked %', 'Missed', 'Team did not visit', 'Team missed child', 'Child away', 'Refusal', 'Other'], rows, [1.6] + [1] * 10, row_h=0.6, head_h=0.7, size=12.5, head_size=10.5, zebra=True, align=['l'] + ['c'] * 10)
     sl = new('Still to follow for NID Dec 2026', f'{where}', None)
-    callout(sl, 0.7, 1.5, 11.9, 4.4, [[('LQAS: the NID Dec 2026 LQAS file is not available yet. The LQAS result, map, UCs that did not pass and missed children by reason will be added when it is received.', {'size': 15})],
-                                       [('High risk assessment (HRA): no NID Dec 2026 assessment has been received. The SNID Sep to SNID Nov HRA remains the latest.', {'size': 15})],
+    callout(sl, 0.7, 1.5, 11.9, 3.4, [[('High risk assessment (HRA): no NID Dec 2026 assessment has been received. The SNID Sep to SNID Nov HRA remains the latest.', {'size': 15})],
                                        [('Maps (UC coverage and ICM maps) are not included in this version.', {'size': 15})]], 'Not yet available', 'gold', size=15)
     # ---------------------------------------------------------------- contents (new slide, moved to position 2) and numbering
     cs = new('Contents', f'{where} · Post Campaign Review and Pre-Campaign Readiness · NID Dec 2026')
@@ -222,7 +250,7 @@ def build(area):
              ('2', 'Divisional profile' if area == 'ALL' else 'District profile', 'Districts, tehsils, UCs, target population and teams'),
              ('3', 'Pre-campaign indicators', 'NID Dec readiness: NEAP, AIC and team trainings, MPQA'),
              ('4', 'Intra-campaign indicators', 'Coverage, missed children, benchmarks, comparison with last two campaigns, ICM'),
-             ('5', 'Post-campaign indicators', 'Market survey (LQAS to follow)')]
+             ('5', 'Post-campaign indicators', 'LQAS and market survey')]
     for k, (a, b, c_) in enumerate(items):
         y = 1.4 + k * 1.0
         r_ = rect(cs, 0.9, y, 0.7, 0.7, C['gold'], shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.2); shape_text(r_, a, 22, True, 'teal')
