@@ -64,6 +64,10 @@ def build_aic(p, area, camps, tpl, log):
     for c in have:
         for k in data[c]:
             if k not in ('Sessions monitored', 'Participants', 'Female participants %') and k not in inds: inds.append(k)
+    nfull = 0
+    if len(inds) > 9:
+        full = [k for k in inds if all((not data[c].get(k)) or data[c][k]['Pct'] is None or data[c][k]['Pct'] >= 0.9999 for c in camps)]
+        nfull = len(full); inds = [k for k in inds if k not in full]
     tb = []
     for k in inds:
         row = [k]
@@ -71,9 +75,12 @@ def build_aic(p, area, camps, tpl, log):
             m = data[c].get(k)
             row.append((f"{m['Pct']*100:.0f}%", tone(m['Pct'], 0.9, 0.6)) if m and m['Pct'] is not None else '–')
         tb.append(row)
-    text(sl, 0.45, y, 8.3, 0.3, 'Training indicators: share of monitored sessions meeting each requirement', 13, True, 'teal')
-    rh = min(0.34, (6.0 - (y + 0.35 + 0.4)) / max(len(tb), 1))
-    table(sl, 0.45, y + 0.33, 8.3, ['Indicator'] + [short(c) for c in camps], tb, [3.6] + [4.7 / len(camps)] * len(camps), row_h=rh, head_h=0.4, size=11.5, head_size=10.5, align=['l'] + ['c'] * len(camps), first_bold=False, floor=9)
+    if nfull and not tb:
+        text(sl, 0.45, y, 8.3, 0.3, f'Training indicators: all {nfull} were met (100%) in every monitored session of every campaign', 13, True, 'teal')
+    else:
+        text(sl, 0.45, y, 8.3, 0.3, 'Training indicators: sessions meeting each requirement' + (f' ({nfull} others at 100% in every campaign not shown)' if nfull else ''), 13, True, 'teal')
+        rh = min(0.34, (6.0 - (y + 0.35 + 0.4)) / max(len(tb), 1))
+        table(sl, 0.45, y + 0.33, 8.3, ['Indicator'] + [short(c) for c in camps], tb, [3.6] + [4.7 / len(camps)] * len(camps), row_h=rh, head_h=0.4, size=11.5, head_size=10.5, align=['l'] + ['c'] * len(camps), first_bold=False, floor=9)
     # issues: latest campaign with data
     c = have[-1]; r = data[c]
     below = [(k, m) for k, m in r.items() if k not in ('Sessions monitored', 'Participants', 'Female participants %') and m['Pct'] is not None and m['Pct'] < 0.9999]
